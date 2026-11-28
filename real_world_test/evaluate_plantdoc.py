@@ -2,6 +2,7 @@
 
 Usage:
     python real_world_test/evaluate_plantdoc.py <path/to/PlantDoc-Dataset/test>
+    python real_world_test/evaluate_plantdoc.py <test_dir> --model best_model_plantdoc.pth --tag finetuned
 
 PlantDoc: https://github.com/pratikkayal/PlantDoc-Dataset (CC BY 4.0)
 Only PlantDoc classes that have a PlantVillage equivalent are evaluated.
@@ -61,15 +62,16 @@ def crop(name):
     return name.split("___")[0]
 
 
-def main(test_dir):
+def main(test_dir, model_path=ROOT / "best_model.pth", tag=""):
     test_dir = Path(test_dir)
+    suffix = f"_{tag}" if tag else ""
     class_names = json.loads((ROOT / "class_names.json").read_text())
     idx = {c: i for i, c in enumerate(class_names)}
 
     # Same architecture and preprocessing as app.py
     model = models.resnet50(weights=None)
     model.fc = nn.Sequential(nn.Linear(2048, 512), nn.ReLU(), nn.Dropout(0.4), nn.Linear(512, 38))
-    model.load_state_dict(torch.load(ROOT / "best_model.pth", map_location="cpu"))
+    model.load_state_dict(torch.load(model_path, map_location="cpu"))
     model.eval()
     tf = transforms.Compose([
         transforms.Resize(256), transforms.CenterCrop(224), transforms.ToTensor(),
@@ -130,10 +132,10 @@ def main(test_dir):
         ax.add_patch(plt.Rectangle((true_ids[i] - 0.5, i - 0.5), 1, 1, fill=False, ec="#d62728", lw=1))
     ax.set_xlabel("Predicted (all 38 PlantVillage classes)")
     ax.set_ylabel("True class (PlantDoc test, mapped)")
-    ax.set_title(f"CropGuard ResNet-50 on PlantDoc field images - top-1 {acc:.1%}, top-3 {top3_acc:.1%}, n={n}"
-                 "  (red box = correct class)")
+    ax.set_title(f"CropGuard ResNet-50{' (' + tag + ')' if tag else ''} on PlantDoc field images - "
+                 f"top-1 {acc:.1%}, top-3 {top3_acc:.1%}, n={n}  (red box = correct class)")
     fig.tight_layout()
-    fig.savefig(OUT / "confusion_matrix.png", dpi=130)
+    fig.savefig(OUT / f"confusion_matrix{suffix}.png", dpi=130)
 
     # Most common predictions overall (reveals bias toward a few classes)
     vals, counts = np.unique(y_pred, return_counts=True)
@@ -142,7 +144,7 @@ def main(test_dir):
     lines = [
         "# Real-world test: PlantDoc field images",
         "",
-        "Model: `best_model.pth` (ResNet-50, trained on PlantVillage, 38 classes), same preprocessing as `app.py`.",
+        f"Model: `{Path(model_path).name}` (ResNet-50, 38 PlantVillage classes), same preprocessing as `app.py`.",
         "Data: [PlantDoc](https://github.com/pratikkayal/PlantDoc-Dataset) `test/` split - real photos of leaves",
         "in fields and gardens, with cluttered backgrounds, varied lighting and often several leaves per image.",
         f"All {len(rows)} PlantDoc test classes that have a PlantVillage equivalent were used"
@@ -170,7 +172,7 @@ def main(test_dir):
         "",
         *[f"- `{class_names[v]}`: {c} of {n} images ({c / n:.0%})" for c, v in common],
         "",
-        "![Confusion matrix](confusion_matrix.png)",
+        f"![Confusion matrix](confusion_matrix{suffix}.png)",
         "",
         "## Notes",
         "",
@@ -181,12 +183,22 @@ def main(test_dir):
         "",
         "Reproduce: `python real_world_test/evaluate_plantdoc.py <PlantDoc-Dataset>/test`",
     ]
-    (OUT / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (OUT / f"results{suffix}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"n={n} top1={acc:.4f} top3={top3_acc:.4f} crop={crop_acc:.4f} skipped={len(skipped)} unmapped={unmapped}")
     for r in rows:
         print(r)
     print("common:", [(class_names[v], int(c)) for c, v in common])
+    metrics = {"n": int(n), "top1": float(acc), "top3": float(top3_acc), "crop": float(crop_acc),
+               "per_class": {r[0]: {"n": r[2], "top1": r[3] / r[2], "top3": r[4]} for r in rows}}
+    print("METRICS_JSON " + json.dumps(metrics))
+    return metrics
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("test_dir", help="path to PlantDoc-Dataset/test")
+    ap.add_argument("--model", default=str(ROOT / "best_model.pth"), help="weights to evaluate")
+    ap.add_argument("--tag", default="", help="suffix for output files, e.g. 'finetuned' -> results_finetuned.md")
+    args = ap.parse_args()
+    main(args.test_dir, args.model, args.tag)

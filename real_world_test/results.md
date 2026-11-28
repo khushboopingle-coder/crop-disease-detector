@@ -1,6 +1,6 @@
 # Real-world test: PlantDoc field images
 
-Model: `best_model.pth` (ResNet-50, trained on PlantVillage, 38 classes), same preprocessing as `app.py`.
+Model: `best_model.pth` (ResNet-50, 38 PlantVillage classes), same preprocessing as `app.py`.
 Data: [PlantDoc](https://github.com/pratikkayal/PlantDoc-Dataset) `test/` split - real photos of leaves
 in fields and gardens, with cluttered backgrounds, varied lighting and often several leaves per image.
 All 27 PlantDoc test classes that have a PlantVillage equivalent were used.
