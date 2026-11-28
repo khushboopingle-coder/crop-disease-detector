@@ -14,6 +14,56 @@ The model predicts over all 38 classes, exactly as in the app.
 | Correct crop (any disease) | 57.6% |
 | PlantVillage validation accuracy (for comparison) | 99.57% |
 
+## Before vs after fine-tuning
+
+`best_model_plantdoc.pth`: `best_model.pth` fine-tuned for 10 epochs on PlantDoc `train/` (2097 images, after removing 11 exact copies of test images) plus 2280 PlantVillage images (60 per class). Best epoch picked on a PlantDoc train hold-out (234 images); the test set was not used for training or selection.
+
+| Metric | Before (`best_model.pth`) | After (`best_model_plantdoc.pth`) |
+|---|---|---|
+| PlantDoc test images | 236 | 236 |
+| PlantDoc test top-1 | 28.4% | **61.4%** |
+| PlantDoc test top-3 | 55.1% | 89.4% |
+| PlantDoc test correct crop | 57.6% | 79.7% |
+| PlantVillage held-out (1900 images) | 99.6% | 98.7% |
+
+PlantVillage held-out: images from the public PlantVillage repo not used in this fine-tuning. The original training split is not known, so some of these images may have been in `best_model.pth`'s original training data; its "before" number may be optimistic. The 99.57% in the README was measured on the original split.
+
+<details><summary>Per-class top-1, before vs after</summary>
+
+| PlantDoc class | Images | Before | After |
+|---|---|---|---|
+| Apple Scab Leaf | 10 | 20% | 30% |
+| Apple leaf | 9 | 33% | 78% |
+| Apple rust leaf | 10 | 0% | 70% |
+| Bell_pepper leaf spot | 9 | 33% | 67% |
+| Bell_pepper leaf | 8 | 62% | 75% |
+| Blueberry leaf | 11 | 45% | 64% |
+| Cherry leaf | 10 | 0% | 20% |
+| Corn Gray leaf spot | 4 | 75% | 50% |
+| Corn leaf blight | 12 | 25% | 58% |
+| Corn rust leaf | 10 | 0% | 90% |
+| Peach leaf | 9 | 33% | 78% |
+| Potato leaf early blight | 8 | 50% | 38% |
+| Potato leaf late blight | 8 | 0% | 62% |
+| Raspberry leaf | 7 | 86% | 100% |
+| Soyabean leaf | 8 | 25% | 38% |
+| Squash Powdery mildew leaf | 6 | 33% | 100% |
+| Strawberry leaf | 8 | 0% | 100% |
+| Tomato Early blight leaf | 9 | 89% | 78% |
+| Tomato Septoria leaf spot | 11 | 18% | 91% |
+| Tomato leaf bacterial spot | 9 | 0% | 0% |
+| Tomato leaf late blight | 10 | 30% | 40% |
+| Tomato leaf mosaic virus | 10 | 0% | 10% |
+| Tomato leaf yellow virus | 6 | 0% | 67% |
+| Tomato leaf | 8 | 12% | 38% |
+| Tomato mold leaf | 6 | 0% | 50% |
+| grape leaf black rot | 8 | 12% | 88% |
+| grape leaf | 12 | 92% | 92% |
+
+</details>
+
+Full fine-tuned results: [results_finetuned.md](results_finetuned.md)
+
 ## Per-class accuracy
 
 | PlantDoc class | Mapped PlantVillage class | Images | Top-1 correct | Top-1 acc | Top-3 acc |
@@ -64,3 +114,4 @@ The model predicts over all 38 classes, exactly as in the app.
 - Images that could not be opened: 0.
 
 Reproduce: `python real_world_test/evaluate_plantdoc.py <PlantDoc-Dataset>/test`
+
