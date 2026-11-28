@@ -87,6 +87,34 @@
 
 ---
 
+## 🌾 Real-world test
+
+The 99.57% above is measured on PlantVillage: lab photos of single leaves on plain backgrounds.
+To see how the model does on real field photos, it was tested on the
+[PlantDoc](https://github.com/pratikkayal/PlantDoc-Dataset) test split (leaves photographed in fields and
+gardens, with cluttered backgrounds and varied lighting). All 27 PlantDoc test classes that also exist in
+PlantVillage were mapped to their PlantVillage names; no retraining was done.
+
+| Metric | PlantVillage (validation) | PlantDoc (real field photos) |
+|--------|---------------------------|------------------------------|
+| Images | — | 236 |
+| Top-1 accuracy | 99.57% | **28.4%** |
+| Top-3 accuracy | — | 55.1% |
+| Correct crop (any disease) | — | 57.6% |
+
+**Honest takeaway:** the model works very well on clean, PlantVillage-style photos, but on real field photos it
+gets the exact disease right only about 1 time in 4, and the correct answer is in its top 3 about half the time.
+It does best on Grape healthy (11/12), Tomato Early blight (8/9) and Raspberry healthy (6/7), and gets 0% on
+several classes such as Cherry healthy, Corn Common rust, Tomato Bacterial spot and Tomato mosaic virus. It
+over-predicts a few classes (e.g. *Tomato Early blight* for many tomato diseases). Treat the app's predictions on
+field photos as a hint, not a diagnosis — training on field images (e.g. PlantDoc's train split) would be the next
+step to close this gap.
+
+Full per-class results and the confusion matrix: [real_world_test/results.md](real_world_test/results.md).
+The test set is small (4–12 images per class), so per-class numbers are noisy.
+
+---
+
 ## 📁 Project Structure
 
 ```
@@ -97,6 +125,7 @@ crop-disease-detector/
 ├── requirements.txt              # Python dependencies
 ├── Crop_Disease_Detector.ipynb   # Training notebook (Google Colab)
 ├── bg.jpg                        # Background image
+├── real_world_test/              # PlantDoc field-image evaluation (script, results, confusion matrix)
 └── best_model.pth                # Trained weights (download below)
 ```
 
