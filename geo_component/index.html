@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600&family=Noto+Sans+Devanagari:wght@600&display=swap" rel="stylesheet">
+<style>
+/* 📍 "Shops near me": asks the browser for the farmer's location ONLY when tapped
+   (the browser shows its own permission question), then sends it to the app. */
+html,body{margin:0;background:transparent;overflow:hidden;font:600 15px Poppins,"Noto Sans Devanagari",sans-serif}
+button{font:inherit;line-height:1.6;height:46px;padding:0 18px;border-radius:999px;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(90,60,30,.25);background:rgba(255,253,248,.92);color:#2b2116}
+@media(prefers-color-scheme:dark){button{background:rgba(42,32,23,.92);color:#f7efe2;border-color:rgba(255,230,190,.22)}#msg{color:#d9c8b0!important}}
+button:hover{filter:brightness(.97)}
+button:focus-visible{outline:3px solid #f2b544;outline-offset:2px}
+button.busy{opacity:.7;cursor:progress}
+#msg{margin-left:10px;font-size:13px;color:#6d5a45}
+</style>
+</head>
+<body>
+<button id="b" type="button"><span aria-hidden="true">📍</span><span id="t">Shops near me</span></button><span id="msg" role="status"></span>
+<script>
+const toST = (type, data) => window.parent.postMessage(Object.assign({isStreamlitMessage: true, type}, data), '*');
+const b = document.getElementById('b'), msg = document.getElementById('msg');
+let A = {};
+const send = v => toST('streamlit:setComponentValue', {dataType: 'json', value: Object.assign({n: Date.now() + '-' + Math.random().toString(36).slice(2, 6)}, v)});
+b.addEventListener('click', () => {
+  if (!navigator.geolocation) { msg.textContent = A.nogeo || ''; return; }
+  b.classList.add('busy'); msg.textContent = A.wait || '';
+  navigator.geolocation.getCurrentPosition(
+    p => { b.classList.remove('busy'); msg.textContent = ''; send({lat: p.coords.latitude, lon: p.coords.longitude}); },
+    e => { b.classList.remove('busy'); msg.textContent = e.code === 1 ? (A.denied || '') : (A.failed || ''); },
+    {enableHighAccuracy: false, timeout: 20000, maximumAge: 600000});
+});
+window.addEventListener('message', e => {
+  if (!e.data || e.data.type !== 'streamlit:render') return;
+  A = e.data.args || {};
+  document.documentElement.lang = A.lang || 'en';
+  document.getElementById('t').textContent = A.label || 'Shops near me';
+  toST('streamlit:setFrameHeight', {height: 52});
+});
+toST('streamlit:componentReady', {apiVersion: 1});
+</script>
+</body>
+</html>

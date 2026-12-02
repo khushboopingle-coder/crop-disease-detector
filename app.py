@@ -22,6 +22,8 @@ farm_scene = components.declare_component("farm_scene", path=str(HERE / "farm_co
 speaker = components.declare_component("speaker", path=str(HERE / "speaker_component"))
 # 🎤 button for Kisan Mitra (mic_component/index.html): speech -> text in the browser
 mic = components.declare_component("mic", path=str(HERE / "mic_component"))
+# 📍 button (geo_component/index.html): asks the browser for the location only when tapped
+geo = components.declare_component("geo", path=str(HERE / "geo_component"))
 
 # ---------------- remember the farmer's choices for every page ----------------
 ss = st.session_state
@@ -226,6 +228,8 @@ st.markdown("""
   min-height: 48px; padding: 0 22px !important; box-shadow: 0 6px 16px rgba(47,143,58,.28);
 }
 .st-key-open_camera button p, .st-key-go_check button p { color: #fff !important; font-weight: 600; }
+.st-key-ask_disease button { background: var(--kg-field) !important; border: 1px solid var(--kg-line) !important; border-radius: 999px !important; min-height: 44px; margin-top: 4px; }
+.st-key-ask_disease button p { color: var(--kg-ink) !important; font-weight: 600; }
 .st-key-close_camera button { background: transparent !important; border: 1px solid var(--kg-line) !important; border-radius: 999px !important; }
 .st-key-close_camera button p { color: var(--kg-soft) !important; }
 /* "Take photo" only on phones / small screens (desktop: drag & drop or choose a file) */
@@ -330,6 +334,9 @@ if ss.page == "ask":
     .st-key-chips button p, .st-key-chips2 button p { color: var(--kg-ink) !important; font-size: 14px !important; }
     .st-key-new_chat button, .st-key-clear_disease button { background: transparent !important; border: 1px solid var(--kg-line) !important; border-radius: 999px !important; }
     .st-key-new_chat button p, .st-key-clear_disease button p { color: var(--kg-soft) !important; font-size: 13.5px !important; }
+    .kg-buy { background: var(--kg-field); border: 1px solid var(--kg-line); border-radius: 18px; padding: 14px 18px; margin: 10px 0; }
+    .kg-buy a { color: var(--kg-green) !important; font-weight: 600; }
+    .kg-shops { margin: 4px 0 8px 18px; padding: 0; } .kg-shops li { margin: 8px 0; color: var(--kg-ink) !important; }
     .kg-about { display: inline-block; background: color-mix(in srgb, var(--kg-green) 15%, transparent); border: 1px solid var(--kg-line);
       border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; color: var(--kg-ink); margin: 4px 0; }
     [data-testid="stChatInput"] { border-radius: 18px !important; border: 1px solid var(--kg-line) !important; background: var(--kg-glass) !important;
@@ -367,6 +374,50 @@ if ss.page == "ask":
         if isinstance(mic_val, dict) and mic_val.get("n") and mic_val["n"] != ss.get("mic_done"):
             ss.mic_done = mic_val["n"]
             asked = mic_val.get("text")
+
+        # 📍 where to buy near me (OpenStreetMap)
+        geo_val = geo(lang=lang, label=t("buy_btn", lang), wait=t("loc_wait", lang), denied=t("loc_denied", lang),
+                      failed=t("loc_failed", lang), nogeo=t("loc_failed", lang), key="geo", default=None)
+        if isinstance(geo_val, dict) and geo_val.get("n") and geo_val["n"] != ss.get("geo_done") and "lat" in geo_val:
+            ss.geo_done = geo_val["n"]
+            import kisan_shops
+            lat, lon = float(geo_val["lat"]), float(geo_val["lon"])
+            busy = st.empty()
+            busy.markdown(loader(t("buy_searching", lang)), unsafe_allow_html=True)
+            try:
+                ss.buy = kisan_shops.where_to_buy(lat, lon)
+            except Exception:
+                ss.buy = {"error": True, "maps": kisan_shops.maps_search_link(lat, lon),
+                          "kvk_maps": kisan_shops.kvk_search_link(lat, lon), "shops": [], "kvk": []}
+            busy.empty()
+        if ss.get("buy"):
+            b = ss.buy
+            esc = _html.escape
+            link = lambda url, text: f'<a href="{esc(url)}" target="_blank" rel="noopener">{esc(text)}</a>'
+            rows = ""
+            if b.get("error"):
+                rows += f'<p class="kg-note kg-err">{t("buy_err", lang)}</p>'
+            elif b["shops"]:
+                rows += f'<p class="kg-label">{t("buy_title", lang)}</p><ol class="kg-shops">'
+                for sp in b["shops"]:
+                    extra = " · ".join(x for x in (esc(sp["addr"]), esc(sp["phone"])) if x)
+                    rows += (f'<li><b>{esc(sp["name"])}</b> — {sp["km"]} km'
+                             + (f'<br><span class="kg-note">{extra}</span>' if extra else "")
+                             + f'<br>{link(sp["maps"], t("map_link", lang))}</li>')
+                rows += "</ol>"
+            else:
+                rows += f'<p class="kg-note">{t("buy_none", lang)}</p>'
+                if b["kvk"]:
+                    rows += f'<p class="kg-label">{t("kvk_title", lang)}</p><ol class="kg-shops">'
+                    for kv in b["kvk"]:
+                        rows += f'<li><b>{esc(kv["name"])}</b> — {kv["km"]} km<br>{link(kv["maps"], t("map_link", lang))}</li>'
+                    rows += "</ol>"
+                else:
+                    rows += f'<p>{link(b["kvk_maps"], "🏛️ " + t("kvk_search", lang))}</p>'
+            rows += (f'<p>{link(b["maps"], "🗺️ " + t("buy_more", lang))}</p>'
+                     f'<p class="kg-note">☎️ {t("buy_kcc", lang, kcc="1800-180-1551")}</p>'
+                     f'<p class="kg-note" style="font-size:12px">{t("buy_note", lang)}</p>')
+            st.markdown(f'<div class="kg-buy">{rows}</div>', unsafe_allow_html=True)
         if not kb["ready"]:
             if kb["error"]:
                 st.markdown(f'<p class="kg-note kg-err">{t("kb_error", lang)}</p>', unsafe_allow_html=True)
@@ -510,6 +561,8 @@ if image is not None and ai["ready"]:
                 unsafe_allow_html=True)
             title_words = f"{crop}, {t('healthy_title', lang)}" if healthy else f"{disease}, {crop}"
             speak_button(f"{title_words}. {strip(t('conf_lbl', lang))}: {conf:.0f}%. {advice}", key="speak_result")
+            st.button("💬 " + t("ask_disease_btn", lang), key="ask_disease",
+                      on_click=lambda c=pred: ss.update(page="ask", chat_disease=c))
             st.markdown(fx(f'<details class="kg-top3"><summary>{strip(t("top3_lbl", lang))}</summary>{top3_rows}</details>', 2),
                         unsafe_allow_html=True)
         with img_col:

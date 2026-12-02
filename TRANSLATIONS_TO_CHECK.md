@@ -46,9 +46,53 @@ Added in Round 1 (Krushi Guard, voice, new Check my crop page, Ask page):
 | ai_error | The AI could not start. Please restart the app. | AI शुरू नहीं हो सका। कृपया ऐप फिर से चालू करें। | AI सुरू होऊ शकले नाही. कृपया ॲप पुन्हा सुरू करा. |
 | photo_lbl | Your photo | आपकी फोटो | तुमचा फोटो |
 | heatmap_lbl | Where the AI looked | AI ने कहाँ देखा | AI ने कुठे पाहिले |
-| coming_soon | Coming soon | जल्द आ रहा है | लवकरच येत आहे |
-| ask_sub | Soon you can ask anything about your crops in English, Hindi or Marathi, by typing or speaking. | जल्द ही आप अपनी फसलों के बारे में हिंदी, मराठी या अंग्रेज़ी में, लिखकर या बोलकर, कुछ भी पूछ सकेंगे। | लवकरच तुम्ही तुमच्या पिकांबद्दल मराठी, हिंदी किंवा इंग्रजीत, लिहून किंवा बोलून, काहीही विचारू शकाल. |
-| ask_meanwhile | Meanwhile, you can check a leaf photo: | तब तक आप पत्ती की फोटो जाँच सकते हैं: | तोपर्यंत तुम्ही पानाचा फोटो तपासू शकता: |
+
+
+Added in Round 2 (Kisan Mitra assistant):
+
+| Key | English | Hindi (hi) | Marathi (mr) |
+|---|---|---|---|
+| kb_not_found | Sorry, I don't have this information yet. Please call the Kisan Call Centre at 1800-180-1551 (free, every day). | माफ़ कीजिए, यह जानकारी अभी मेरे पास नहीं है। कृपया किसान कॉल सेंटर 1800-180-1551 पर कॉल करें (निःशुल्क, हर दिन)। | माफ करा, ही माहिती सध्या माझ्याकडे नाही. कृपया किसान कॉल सेंटर 1800-180-1551 वर फोन करा (मोफत, दररोज). |
+| kb_banned | I can't recommend this, because it involves a pesticide that is banned or restricted in India. Please ask your local agriculture officer / KVK, or call the Kisan Call Centre at 1800-180-1551. | मैं यह सलाह नहीं दे सकता, क्योंकि इसमें भारत में प्रतिबंधित या सीमित कीटनाशक है। कृपया अपने स्थानीय कृषि अधिकारी / KVK से पूछें, या किसान कॉल सेंटर 1800-180-1551 पर कॉल करें। | मी हा सल्ला देऊ शकत नाही, कारण यात भारतात बंदी असलेले किंवा मर्यादित कीटकनाशक आहे. कृपया तुमच्या स्थानिक कृषी अधिकारी / KVK ला विचारा, किंवा किसान कॉल सेंटर 1800-180-1551 वर फोन करा. |
+| kb_label_dose | (dose as on the label) | (लेबल पर लिखी मात्रा) | (लेबलवरील मात्रा) |
+| kb_spray_warn | Follow the dose on the label. Ask your local agriculture officer / KVK before spraying. | लेबल पर लिखी मात्रा ही लें। छिड़काव से पहले अपने स्थानीय कृषि अधिकारी / KVK से ज़रूर पूछें। | लेबलवर दिलेलीच मात्रा वापरा. फवारणीपूर्वी तुमच्या स्थानिक कृषी अधिकारी / KVK ला नक्की विचारा. |
+| kb_no_ai | AI writing is off right now, so here is the closest information I found: | AI से जवाब लिखना अभी बंद है, इसलिए मुझे जो सबसे करीब जानकारी मिली वह यह है: | AI ने उत्तर लिहिणे सध्या बंद आहे, म्हणून मला सापडलेली सर्वात जवळची माहिती ही आहे: |
+| kb_short_advice | Advice | सलाह | सल्ला |
+| kisan_title | Kisan Mitra | किसान मित्र | किसान मित्र |
+| kisan_sub | Ask about crops, diseases, soil, fertilizer, sprays, seasons or where to buy. Type or speak, in English, Hindi or Marathi. | फसल, रोग, मिट्टी, खाद, दवा/छिड़काव, मौसम या कहाँ से खरीदें — कुछ भी पूछिए। हिंदी, मराठी या अंग्रेज़ी में लिखिए या बोलिए। | पीक, रोग, माती, खत, औषध/फवारणी, हंगाम किंवा कुठे खरेदी करावे — काहीही विचारा. मराठी, हिंदी किंवा इंग्रजीत लिहा किंवा बोला. |
+| chat_ph | Type your question… | अपना सवाल लिखिए… | तुमचा प्रश्न लिहा… |
+| chat_you | You | आप | तुम्ही |
+| chat_thinking | Kisan Mitra is finding the answer… | किसान मित्र जवाब ढूँढ रहा है… | किसान मित्र उत्तर शोधत आहे… |
+| chat_new | New chat | नई बातचीत | नवीन संवाद |
+| chat_about | Talking about | इसके बारे में | याबद्दल |
+| chat_clear_disease | Ask about something else | किसी और बारे में पूछें | दुसऱ्या विषयावर विचारा |
+| chip_q1 | What fertilizer for cotton? | कपास के लिए कौन सी खाद? | कापसासाठी कोणते खत? |
+| chip_q2 | How to test soil? | मिट्टी की जाँच कैसे करें? | मातीची तपासणी कशी करावी? |
+| chip_q3 | Organic treatment for leaf spot? | पत्ती धब्बा रोग का जैविक इलाज? | पानावरील ठिपक्यांवर सेंद्रिय उपाय? |
+| chip_disease | What should I do for this disease? | इस रोग के लिए मुझे क्या करना चाहिए? | या रोगासाठी मी काय करावे? |
+| sources_lbl | Sources | स्रोत | स्रोत |
+| mic_btn | Speak your question | बोलकर पूछें | बोलून विचारा |
+| mic_listen | Listening… tap to stop | सुन रहा है… रोकने के लिए दबाएँ | ऐकत आहे… थांबवण्यासाठी दाबा |
+| mic_unsupported | Voice typing works in Chrome or Edge. | बोलकर लिखना Chrome या Edge में चलता है। | बोलून लिहिणे Chrome किंवा Edge मध्ये चालते. |
+| mic_denied | Please allow the microphone. | कृपया माइक्रोफ़ोन की अनुमति दें। | कृपया मायक्रोफोनला परवानगी द्या. |
+| mic_again | Didn't catch that. Please try again. | सुनाई नहीं दिया। फिर से कोशिश करें। | ऐकू आले नाही. पुन्हा प्रयत्न करा. |
+| kb_loading | Getting Kisan Mitra ready… | किसान मित्र तैयार हो रहा है… | किसान मित्र तयार होत आहे… |
+| kb_error | Kisan Mitra could not start. Please restart the app. | किसान मित्र शुरू नहीं हो सका। कृपया ऐप फिर से चालू करें। | किसान मित्र सुरू होऊ शकला नाही. कृपया ॲप पुन्हा सुरू करा. |
+| ask_disease_btn | Ask Kisan Mitra about this disease | इस रोग के बारे में किसान मित्र से पूछें | या रोगाबद्दल किसान मित्राला विचारा |
+| buy_btn | Shops near me | पास की दुकानें | जवळची दुकाने |
+| loc_wait | Finding your location… | आपकी जगह ढूँढ रहे हैं… | तुमचे ठिकाण शोधत आहे… |
+| loc_denied | Location not allowed. Please allow location to find shops. | लोकेशन की अनुमति नहीं मिली। दुकानें ढूँढने के लिए अनुमति दें। | लोकेशनची परवानगी मिळाली नाही. दुकाने शोधण्यासाठी परवानगी द्या. |
+| loc_failed | Could not get your location. | आपकी जगह पता नहीं चल सकी। | तुमचे ठिकाण कळू शकले नाही. |
+| buy_searching | Searching agro shops near you… | पास की कृषि दुकानें ढूँढ रहे हैं… | जवळची कृषी दुकाने शोधत आहे… |
+| buy_title | Agro shops near you (within 10 km) | आपके पास की कृषि दुकानें (10 km के अंदर) | तुमच्या जवळची कृषी दुकाने (10 km च्या आत) |
+| buy_none | No agro shop / Krishi Seva Kendra is marked on OpenStreetMap within 10 km. | OpenStreetMap पर 10 km के अंदर कोई कृषि दुकान / कृषि सेवा केंद्र दर्ज नहीं है। | OpenStreetMap वर 10 km च्या आत कोणतेही कृषी दुकान / कृषी सेवा केंद्र नोंदलेले नाही. |
+| kvk_title | Nearest Krishi Vigyan Kendra (KVK) | सबसे पास का कृषि विज्ञान केंद्र (KVK) | सर्वात जवळचे कृषी विज्ञान केंद्र (KVK) |
+| kvk_search | Find the nearest Krishi Vigyan Kendra (KVK) on Google Maps | Google Maps पर सबसे पास का कृषि विज्ञान केंद्र (KVK) देखें | Google Maps वर सर्वात जवळचे कृषी विज्ञान केंद्र (KVK) पाहा |
+| buy_more | Search agro shops on Google Maps | Google Maps पर कृषि दुकानें खोजें | Google Maps वर कृषी दुकाने शोधा |
+| map_link | Open in Google Maps | Google Maps में खोलें | Google Maps मध्ये उघडा |
+| buy_kcc | Need help? Kisan Call Centre: 1800-180-1551 (free) | मदद चाहिए? किसान कॉल सेंटर: 1800-180-1551 (निःशुल्क) | मदत हवी आहे? किसान कॉल सेंटर: 1800-180-1551 (मोफत) |
+| buy_note | Map data: OpenStreetMap (may be incomplete). Please call before you go. | नक्शा डेटा: OpenStreetMap (अधूरा हो सकता है)। जाने से पहले फोन कर लें। | नकाशा माहिती: OpenStreetMap (अपूर्ण असू शकते). जाण्यापूर्वी फोन करा. |
+| buy_err | The map service is busy right now. Please try again in a minute, or use the links below. | नक्शा सेवा अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें, या नीचे दिए लिंक देखें। | नकाशा सेवा सध्या व्यस्त आहे. एका मिनिटाने पुन्हा प्रयत्न करा, किंवा खालील लिंक वापरा. |
 
 Questions for the reviewer:
 - "Reset field": is "खेत साफ़ करें" / "शेत साफ करा" clear, or is "नया खेत" / "नवीन शेत" better?
