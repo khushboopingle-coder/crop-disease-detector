@@ -171,3 +171,13 @@ def search(question, k=6, crop_hint=None, extra_queries=()):
         out += [dict(docs[i], score=float(scores[i])) for i in top if docs[i]["id"] not in have][: k - len(out)]
         out.sort(key=lambda d: -d["score"])
     return out
+
+
+@lru_cache(maxsize=1)
+def documents_by_id():
+    return {d["id"]: d for d in documents()}
+
+
+def local_advice(cls, lang):
+    """Short treatment advice for a disease class in the farmer's language (from translations.json)."""
+    return _tr()[lang]["treatments"].get(cls) or _tr()["en"]["treatments"].get(cls, "")

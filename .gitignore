@@ -1,2 +1,3 @@
 .tts_cache/
 __pycache__/
+.streamlit/secrets.toml

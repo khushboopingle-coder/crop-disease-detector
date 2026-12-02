@@ -91,7 +91,13 @@
       "heatmap_lbl": "Where the AI looked",
       "coming_soon": "Coming soon",
       "ask_sub": "Soon you can ask anything about your crops in English, Hindi or Marathi, by typing or speaking.",
-      "ask_meanwhile": "Meanwhile, you can check a leaf photo:"
+      "ask_meanwhile": "Meanwhile, you can check a leaf photo:",
+      "kb_not_found": "Sorry, I don't have this information yet. Please call the Kisan Call Centre at {kcc} (free, every day).",
+      "kb_banned": "I can't recommend this, because it involves a pesticide that is banned or restricted in India. Please ask your local agriculture officer / KVK, or call the Kisan Call Centre at {kcc}.",
+      "kb_label_dose": "(dose as on the label)",
+      "kb_spray_warn": "Follow the dose on the label. Ask your local agriculture officer / KVK before spraying.",
+      "kb_no_ai": "AI writing is off right now, so here is the closest information I found:",
+      "kb_short_advice": "Advice"
     },
     "crops": {
       "Apple": "Apple",
@@ -247,7 +253,13 @@
       "heatmap_lbl": "AI ने कहाँ देखा",
       "coming_soon": "जल्द आ रहा है",
       "ask_sub": "जल्द ही आप अपनी फसलों के बारे में हिंदी, मराठी या अंग्रेज़ी में, लिखकर या बोलकर, कुछ भी पूछ सकेंगे।",
-      "ask_meanwhile": "तब तक आप पत्ती की फोटो जाँच सकते हैं:"
+      "ask_meanwhile": "तब तक आप पत्ती की फोटो जाँच सकते हैं:",
+      "kb_not_found": "माफ़ कीजिए, यह जानकारी अभी मेरे पास नहीं है। कृपया किसान कॉल सेंटर {kcc} पर कॉल करें (निःशुल्क, हर दिन)।",
+      "kb_banned": "मैं यह सलाह नहीं दे सकता, क्योंकि इसमें भारत में प्रतिबंधित या सीमित कीटनाशक है। कृपया अपने स्थानीय कृषि अधिकारी / KVK से पूछें, या किसान कॉल सेंटर {kcc} पर कॉल करें।",
+      "kb_label_dose": "(लेबल पर लिखी मात्रा)",
+      "kb_spray_warn": "लेबल पर लिखी मात्रा ही लें। छिड़काव से पहले अपने स्थानीय कृषि अधिकारी / KVK से ज़रूर पूछें।",
+      "kb_no_ai": "AI से जवाब लिखना अभी बंद है, इसलिए मुझे जो सबसे करीब जानकारी मिली वह यह है:",
+      "kb_short_advice": "सलाह"
     },
     "crops": {
       "Apple": "सेब",
@@ -403,7 +415,13 @@
       "heatmap_lbl": "AI ने कुठे पाहिले",
       "coming_soon": "लवकरच येत आहे",
       "ask_sub": "लवकरच तुम्ही तुमच्या पिकांबद्दल मराठी, हिंदी किंवा इंग्रजीत, लिहून किंवा बोलून, काहीही विचारू शकाल.",
-      "ask_meanwhile": "तोपर्यंत तुम्ही पानाचा फोटो तपासू शकता:"
+      "ask_meanwhile": "तोपर्यंत तुम्ही पानाचा फोटो तपासू शकता:",
+      "kb_not_found": "माफ करा, ही माहिती सध्या माझ्याकडे नाही. कृपया किसान कॉल सेंटर {kcc} वर फोन करा (मोफत, दररोज).",
+      "kb_banned": "मी हा सल्ला देऊ शकत नाही, कारण यात भारतात बंदी असलेले किंवा मर्यादित कीटकनाशक आहे. कृपया तुमच्या स्थानिक कृषी अधिकारी / KVK ला विचारा, किंवा किसान कॉल सेंटर {kcc} वर फोन करा.",
+      "kb_label_dose": "(लेबलवरील मात्रा)",
+      "kb_spray_warn": "लेबलवर दिलेलीच मात्रा वापरा. फवारणीपूर्वी तुमच्या स्थानिक कृषी अधिकारी / KVK ला नक्की विचारा.",
+      "kb_no_ai": "AI ने उत्तर लिहिणे सध्या बंद आहे, म्हणून मला सापडलेली सर्वात जवळची माहिती ही आहे:",
+      "kb_short_advice": "सल्ला"
     },
     "crops": {
       "Apple": "सफरचंद",
