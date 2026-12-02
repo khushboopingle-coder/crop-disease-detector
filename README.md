@@ -107,6 +107,31 @@ The test set is small (4–12 images per class), so per-class numbers are noisy.
 Full results: [real_world_test/results_finetuned.md](real_world_test/results_finetuned.md) ·
 before vs after: [real_world_test/results.md](real_world_test/results.md)
 
+### LoRA on field photos
+
+A second approach: a Vision Transformer (`google/vit-base-patch16-224-in21k`) is kept **frozen**, and only
+small LoRA adapters (r=16, alpha=32, on the attention query/value layers) plus a new classifier head are
+trained on PlantDoc's train split, with field-photo augmentation (crops, flips, colour, blur). That is
+**0.71%** of the model's weights (611k of 86M), trained in **9.4 minutes** on a free Kaggle T4 GPU.
+Same honesty rules: train photos that were copies of test photos were removed, the best epoch was chosen on a
+hold-out from the train split, and the test split was used once, at the end.
+
+| PlantDoc test (236 images, 27 classes) | ResNet-50 (original) | ResNet-50 (full fine-tune) | LoRA-ViT |
+|---|---|---|---|
+| Top-1 accuracy | 28.4% | 61.4% | **74.2%** |
+| Macro-F1 | 0.242 | — | **0.725** |
+| Weights trained | 24.6M (all) | 24.6M (all) | 0.61M (0.71%) |
+| File to ship | 94 MB | 94 MB | 2.3 MB adapter + 330 MB base ViT (downloaded once) |
+
+Caveats: the LoRA model knows only the **28 classes that PlantDoc has**. It cannot predict the other 10
+PlantVillage classes (e.g. orange greening, grape Esca), which the ResNet still covers. A few classes stay weak
+(e.g. corn gray leaf spot, potato early blight, tomato bacterial spot: F1 ≤ 0.33), and with 4–12 test photos per
+class, per-class numbers are noisy. The app does **not** use this model yet.
+
+Full results, per-class F1 and confusion matrices: [real_world_test/lora_results.md](real_world_test/lora_results.md) ·
+notebook: [real_world_test/lora_plantdoc_kaggle.ipynb](real_world_test/lora_plantdoc_kaggle.ipynb) ·
+adapter: [real_world_test/krushi-guard-plantdoc-lora/](real_world_test/krushi-guard-plantdoc-lora/)
+
 ---
 
 ## 📁 Project Structure
