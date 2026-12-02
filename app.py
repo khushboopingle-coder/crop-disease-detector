@@ -1,14 +1,7 @@
 import streamlit as st
 import streamlit.components.v1 as components
-import torch
-import torch.nn as nn
-import torchvision.transforms as transforms
-import torchvision.models as models
-from PIL import Image
 import json
 import base64
-import numpy as np
-import cv2
 from pathlib import Path
 
 import i18n
@@ -55,7 +48,7 @@ def get_base64_image(image_path):
         return ""
 
 
-bg = get_base64_image("bg.jpg")
+bg = get_base64_image("farm_still.jpg")   # still of our grown 3D farm, shown while the live farm loads
 css_text = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
 
 st.markdown(f"""
@@ -67,7 +60,7 @@ st.markdown(f"""
 }}
 {'.stApp * { letter-spacing: 0 !important; }' if DEV else ''}
 .stApp {{
-    background-image: url("data:image/jpg;base64,{bg}");
+    background-image: url("data:image/jpeg;base64,{bg}");
     background-size: cover; background-position: center; background-attachment: fixed;
 }}
 section[data-testid="stSidebar"], header[data-testid="stHeader"], [data-testid="stDecoration"] {{ display: none !important; }}
@@ -218,6 +211,15 @@ if ss.page != "work":
 # =====================================================================
 # CHECK CROP page (upload, results, Grad-CAM) — model code unchanged
 # =====================================================================
+
+# heavy libraries are loaded only here, so the login card appears quickly
+import torch
+import torch.nn as nn
+import torchvision.transforms as transforms
+import torchvision.models as models
+from PIL import Image
+import numpy as np
+import cv2
 
 @st.cache_resource
 def load_model():
