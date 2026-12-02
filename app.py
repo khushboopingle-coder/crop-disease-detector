@@ -13,7 +13,7 @@ st.set_page_config(page_title="Krushi Guard", page_icon="🌿", layout="wide")
 
 HERE = Path(__file__).parent
 LANGS = i18n.languages()                       # {"en": {...}, "hi": {...}, "mr": {...}}
-PAGES = ("login", "home", "work")
+PAGES = ("login", "home", "work", "ask")
 
 # The 3D growing farm (farm_component/index.html). It is a small web page inside the app.
 # Streamlit sends it the texts + chosen language; it sends back what the farmer clicked.
@@ -146,7 +146,7 @@ farm_scene(ui=i18n.ui_table(), langs=LANGS, lang=lang, chosen=ss.lang_chosen,
            page=ss.page, name=ss.name, ack=ss.last_event, audio=ss.get("farm_audio"),
            key="farm", default=None)
 
-if ss.page != "work":
+if ss.page not in ("work", "ask"):
     # Login and Home live entirely inside the farm. Nothing else to draw.
     # stMain lets clicks fall through to the farm, but the farm frame sits inside stMain,
     # so it must switch mouse/keyboard input back on for itself.
@@ -173,7 +173,7 @@ st.markdown("""
 .stApp [data-testid="stMain"] p, .stApp [data-testid="stMain"] li, .stApp [data-testid="stMain"] span { color: var(--kg-ink); }
 
 /* the glass card: same look as the login card */
-.st-key-upload_card, .st-key-result_card {
+.st-key-upload_card, .st-key-result_card, .st-key-ask_card {
   background: var(--kg-glass); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
   border: 1px solid var(--kg-line); border-radius: 24px; padding: 26px; box-shadow: 0 20px 50px rgba(60,35,10,.22);
   color: var(--kg-ink); animation: kgRise .5s ease both;
@@ -197,11 +197,11 @@ st.markdown("""
   padding: 22px !important; min-height: 96px; justify-content: center;
 }
 [data-testid="stFileUploaderDropzone"] button[data-testid="stBaseButton-secondary"],
-.st-key-open_camera button, [data-testid="stCameraInputButton"] {
+.st-key-open_camera button, .st-key-go_check button, [data-testid="stCameraInputButton"] {
   background: var(--kg-green) !important; color: #fff !important; border: 0 !important; border-radius: 14px !important;
   min-height: 48px; padding: 0 22px !important; box-shadow: 0 6px 16px rgba(47,143,58,.28);
 }
-.st-key-open_camera button p { color: #fff !important; font-weight: 600; }
+.st-key-open_camera button p, .st-key-go_check button p { color: #fff !important; font-weight: 600; }
 .st-key-close_camera button { background: transparent !important; border: 1px solid var(--kg-line) !important; border-radius: 999px !important; }
 .st-key-close_camera button p { color: var(--kg-soft) !important; }
 /* "Take photo" only on phones / small screens (desktop: drag & drop or choose a file) */
@@ -249,7 +249,7 @@ st.markdown("""
 .kg-crops span { font-size: 13.5px; color: var(--kg-ink); background: var(--kg-field); border: 1px solid var(--kg-line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
 .kg-foot { text-align: center; font-size: 12.5px; line-height: 1.8; color: var(--kg-soft) !important; margin-top: 18px; }
 @media (max-width: 760px) {
-  .st-key-upload_card, .st-key-result_card { padding: 18px; border-radius: 20px; }
+  .st-key-upload_card, .st-key-result_card, .st-key-ask_card { padding: 18px; border-radius: 20px; }
   .kg-h { font-size: 22px; } .kg-banner .d { font-size: 19px; }
   .kg-steps { grid-template-columns: minmax(0,1fr); }
 }
@@ -277,6 +277,15 @@ def back_to_farm():
 
 
 st.button(t("back_home", lang), key="back_home", on_click=back_to_farm)
+
+# ---------- "Ask a question": placeholder page for now (Round 2 builds it) ----------
+if ss.page == "ask":
+    with st.container(key="ask_card"):
+        st.markdown(fx(f'<p class="kg-label">{t("coming_soon", lang)}</p><div class="kg-h">{t("ask_btn", lang)}</div>'
+                       f'<p class="kg-sub">{t("ask_sub", lang)}</p><p class="kg-note">{t("ask_meanwhile", lang)}</p>', 0),
+                    unsafe_allow_html=True)
+        st.button(t("check_btn", lang), key="go_check", on_click=lambda: ss.update(page="work"))
+    st.stop()
 
 # ---------- 1. the upload card ----------
 ss.setdefault("camera", False)

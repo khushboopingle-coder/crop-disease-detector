@@ -144,7 +144,7 @@ body.embed #pWork{display:none}
       <p data-i18n="home_sub">Take a photo of a leaf. Krushi Guard finds the disease and tells you what to do.</p>
       <div class="row">
         <button class="btn" data-go="work"><span class="fix" data-i18n="check_btn">Check my crop</span></button>
-        <button class="btn alt" data-go="work"><span class="fix" data-i18n="ask_btn">Ask a question</span></button>
+        <button class="btn alt" data-go="ask"><span class="fix" data-i18n="ask_btn">Ask a question</span></button>
       </div>
     </div>
 
@@ -485,7 +485,7 @@ const ray = new T.Raycaster(), ndc = new T.Vector2(), ground = new T.Plane(new T
 const mouse = {x: 0, y: 0}; let last = null, mode = 'login', clock = 0, moved = false;
 function onMove(e){
   mouse.x = e.clientX/innerWidth*2 - 1; mouse.y = -(e.clientY/innerHeight)*2 + 1;
-  if (mode === 'work' || (e.target.closest && e.target.closest('.card,.hero,.seg,.brand,.tools'))) return;
+  if (mode === 'work' || mode === 'ask' || (e.target.closest && e.target.closest('.card,.hero,.seg,.brand,.tools'))) return;
   ndc.set(mouse.x, mouse.y); ray.setFromCamera(ndc, camera);
   if (!ray.ray.intersectPlane(ground, hit)) return;
   if (last && last.distanceTo(hit) < .5) return;
@@ -513,15 +513,16 @@ const pages = {login: document.getElementById('pLogin'), home: document.getEleme
 function go(m){
   mode = m;
   for (const k in pages) pages[k].hidden = k !== m;
-  document.getElementById('chip').hidden = m === 'work';
+  const page = m === 'work' || m === 'ask';   // Streamlit pages: the farm becomes a blurred still behind them
+  document.getElementById('chip').hidden = page;
   document.getElementById('hint').hidden = m !== 'login';
   placeHint();
   if (m !== 'login') { fillFarm(); if (!birdsOn) { birdsOn = true; addBirds(mobile ? 5 : 9); birds.forEach(b => b.born = -99); } }
-  if (m === 'work') {
+  if (page) {
     step(1/60); renderer.render(scene, camera);
     document.getElementById('still').style.backgroundImage = 'url(' + canvas.toDataURL('image/jpeg', .85) + ')';
     document.body.classList.add('work');
-    setTimeout(() => { if (mode === 'work') canvas.style.visibility = 'hidden'; }, 650);
+    setTimeout(() => { if (mode === 'work' || mode === 'ask') canvas.style.visibility = 'hidden'; }, 650);
   } else { document.body.classList.remove('work'); canvas.style.visibility = 'visible'; }
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { go(b.dataset.go); report(); } });
@@ -640,7 +641,7 @@ let prevT = performance.now(), running = true;
 document.addEventListener('visibilitychange', () => { running = !document.hidden; prevT = performance.now(); });
 function loop(now){
   requestAnimationFrame(loop);
-  if (!running || mode === 'work') return;
+  if (!running || mode === 'work' || mode === 'ask') return;
   const dt = Math.min(.05, (now - prevT)/1000); prevT = now;
   step(reduce ? 0 : dt); renderer.render(scene, camera);
 }

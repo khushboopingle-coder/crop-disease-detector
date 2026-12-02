@@ -30,6 +30,26 @@ Please ask a native speaker to read these lines. All texts live in `translations
 | err_read_image | Could not read this image… | यह फोटो पढ़ी नहीं जा सकी। कृपया दूसरी फोटो आज़माएँ। | हा फोटो वाचता आला नाही. कृपया दुसरा फोटो वापरून पाहा. |
 | scene_label | 3D farm that grows as you move your cursor | 3D खेत जो कर्सर घुमाने पर बढ़ता है | कर्सर फिरवल्यावर वाढणारे 3D शेत |
 
+
+Added in Round 1 (Krushi Guard, voice, new Check my crop page, Ask page):
+
+| Key | English | Hindi (hi) | Marathi (mr) |
+|---|---|---|---|
+| speak_fail | Voice is not available right now. Please check the internet. | आवाज़ अभी उपलब्ध नहीं है। कृपया इंटरनेट जाँचें। | आवाज सध्या उपलब्ध नाही. कृपया इंटरनेट तपासा. |
+| check_title | Check your crop | अपनी फसल जाँचें | तुमचे पीक तपासा |
+| check_sub | Upload or take a clear photo of one leaf. You will see the disease, how sure the AI is, and what to do. | एक पत्ती की साफ फोटो अपलोड करें या खींचें। आपको रोग, AI कितना पक्का है, और क्या करना है — यह सब दिखेगा। | एका पानाचा स्पष्ट फोटो अपलोड करा किंवा काढा. तुम्हाला रोग, AI किती खात्रीने सांगते आणि काय करायचे ते दिसेल. |
+| drop_hint | Drag a leaf photo here, or tap the button | पत्ती की फोटो यहाँ खींचकर लाएँ, या बटन दबाएँ | पानाचा फोटो इथे ओढून आणा, किंवा बटण दाबा |
+| take_photo | 📷 Take photo | 📷 फोटो खींचें | 📷 फोटो काढा |
+| retake_photo | Take again | फिर से खींचें | पुन्हा काढा |
+| close_camera | Close camera | कैमरा बंद करें | कॅमेरा बंद करा |
+| ai_loading | Getting the AI ready… | AI तैयार हो रहा है… | AI तयार होत आहे… |
+| ai_error | The AI could not start. Please restart the app. | AI शुरू नहीं हो सका। कृपया ऐप फिर से चालू करें। | AI सुरू होऊ शकले नाही. कृपया ॲप पुन्हा सुरू करा. |
+| photo_lbl | Your photo | आपकी फोटो | तुमचा फोटो |
+| heatmap_lbl | Where the AI looked | AI ने कहाँ देखा | AI ने कुठे पाहिले |
+| coming_soon | Coming soon | जल्द आ रहा है | लवकरच येत आहे |
+| ask_sub | Soon you can ask anything about your crops in English, Hindi or Marathi, by typing or speaking. | जल्द ही आप अपनी फसलों के बारे में हिंदी, मराठी या अंग्रेज़ी में, लिखकर या बोलकर, कुछ भी पूछ सकेंगे। | लवकरच तुम्ही तुमच्या पिकांबद्दल मराठी, हिंदी किंवा इंग्रजीत, लिहून किंवा बोलून, काहीही विचारू शकाल. |
+| ask_meanwhile | Meanwhile, you can check a leaf photo: | तब तक आप पत्ती की फोटो जाँच सकते हैं: | तोपर्यंत तुम्ही पानाचा फोटो तपासू शकता: |
+
 Questions for the reviewer:
 - "Reset field": is "खेत साफ़ करें" / "शेत साफ करा" clear, or is "नया खेत" / "नवीन शेत" better?
 

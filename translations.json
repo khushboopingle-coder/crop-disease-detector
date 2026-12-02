@@ -88,7 +88,10 @@
       "ai_loading": "Getting the AI ready…",
       "ai_error": "The AI could not start. Please restart the app.",
       "photo_lbl": "Your photo",
-      "heatmap_lbl": "Where the AI looked"
+      "heatmap_lbl": "Where the AI looked",
+      "coming_soon": "Coming soon",
+      "ask_sub": "Soon you can ask anything about your crops in English, Hindi or Marathi, by typing or speaking.",
+      "ask_meanwhile": "Meanwhile, you can check a leaf photo:"
     },
     "crops": {
       "Apple": "Apple",
@@ -241,7 +244,10 @@
       "ai_loading": "AI तैयार हो रहा है…",
       "ai_error": "AI शुरू नहीं हो सका। कृपया ऐप फिर से चालू करें।",
       "photo_lbl": "आपकी फोटो",
-      "heatmap_lbl": "AI ने कहाँ देखा"
+      "heatmap_lbl": "AI ने कहाँ देखा",
+      "coming_soon": "जल्द आ रहा है",
+      "ask_sub": "जल्द ही आप अपनी फसलों के बारे में हिंदी, मराठी या अंग्रेज़ी में, लिखकर या बोलकर, कुछ भी पूछ सकेंगे।",
+      "ask_meanwhile": "तब तक आप पत्ती की फोटो जाँच सकते हैं:"
     },
     "crops": {
       "Apple": "सेब",
@@ -394,7 +400,10 @@
       "ai_loading": "AI तयार होत आहे…",
       "ai_error": "AI सुरू होऊ शकले नाही. कृपया ॲप पुन्हा सुरू करा.",
       "photo_lbl": "तुमचा फोटो",
-      "heatmap_lbl": "AI ने कुठे पाहिले"
+      "heatmap_lbl": "AI ने कुठे पाहिले",
+      "coming_soon": "लवकरच येत आहे",
+      "ask_sub": "लवकरच तुम्ही तुमच्या पिकांबद्दल मराठी, हिंदी किंवा इंग्रजीत, लिहून किंवा बोलून, काहीही विचारू शकाल.",
+      "ask_meanwhile": "तोपर्यंत तुम्ही पानाचा फोटो तपासू शकता:"
     },
     "crops": {
       "Apple": "सफरचंद",
