@@ -2,6 +2,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 import json
 import base64
+import threading
 from pathlib import Path
 
 import i18n
@@ -91,87 +92,10 @@ iframe[title*="farm_scene"] {{
 
 /* the farm's top bar (logo, language switch, page tabs) stays clickable: page content scrolls below it */
 [data-testid="stMain"] {{ margin-top: 74px !important; height: calc(100% - 74px) !important; }}
-/* "Back to my farm" button on the check-crop page */
-.st-key-back_home button {{ background: rgba(255,250,240,0.92) !important; border: 1px solid rgba(60,120,80,0.45) !important;
-    color: #1a3a28 !important; border-radius: 999px !important; min-height: 44px; font-weight: 600; margin-top: 0.4rem; }}
-
-[data-testid="stHorizontalBlock"] {{
-    background: transparent !important; border: none !important;
-    box-shadow: none !important; padding: 0 !important; min-height: 0 !important;
-}}
-[data-testid="stHorizontalBlock"] > div {{
-    background: transparent !important; border: none !important;
-    box-shadow: none !important; min-height: 0 !important;
-}}
-[data-testid="stFileUploaderDropzoneInstructions"],
-[data-testid="stFileUploader"] > div > div:nth-child(2) {{ display: none !important; }}
-/* Streamlit's own "Browse files" button text, shown in the chosen language */
-[data-testid="stFileUploaderDropzone"] button[data-testid="stBaseButton-secondary"] {{ font-size: 0 !important; }}
-[data-testid="stFileUploaderDropzone"] button[data-testid="stBaseButton-secondary"]::after {{ content: "{css_text(t('browse_btn', lang))}"; font-size: 15px; font-weight: 600; line-height: 1.6; }}
-
-.hero {{ text-align: center; padding: 1rem 0 0.8rem; }}
-.hero-badge {{
-    display: inline-block; background: rgba(255,250,240,0.85);
-    border: 1px solid rgba(80,140,100,0.30); color: #2e6a44;
-    font-size: 0.68rem; font-weight: 600; letter-spacing: 0.12em;
-    padding: 0.25rem 1rem; border-radius: 999px; margin-bottom: 0.7rem; text-transform: uppercase;
-}}
-.hero h1 {{ font-size: 2.8rem; font-weight: 700; color: #1a3a28; margin: 0.2rem 0 0.3rem; letter-spacing: -0.03em; line-height: 1.3; text-shadow: 0 2px 20px rgba(255,255,255,0.9); }}
-.hero h1 .g {{ color: #2e7d52; }}
-.hero p {{ font-size: 0.95rem; color: #2a4636; margin-top: 0.2rem; font-weight: 500; text-shadow: 0 1px 10px rgba(255,255,255,0.9); }}
-.stat-grid {{ display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0.65rem; margin: 0.8rem 0; }}
-.stat-card {{
-    background: rgba(185,225,195,0.97); border: 1.5px solid rgba(60,120,80,0.45);
-    border-top: 2px solid rgba(60,130,80,0.65); border-radius: 14px; padding: 0.85rem;
-    text-align: center; box-shadow: 0 4px 16px rgba(0,80,40,0.10);
-}}
-.stat-number {{ font-size: 1.7rem; font-weight: 700; color: #1a4a28; }}
-.stat-label {{ color: #2a4a30; font-size: 0.65rem; margin-top: 0.3rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }}
-.divider {{ border: none; border-top: 1px solid rgba(80,140,100,0.18); margin: 0.7rem 0; }}
-.glass-panel {{
-    background: rgba(185,225,195,0.97); border: 1.5px solid rgba(60,120,80,0.55);
-    border-top: 2px solid rgba(60,130,80,0.75); border-radius: 18px;
-    padding: 1.3rem; box-shadow: 0 8px 32px rgba(0,80,40,0.18); margin-bottom: 1rem;
-}}
-.panel-title {{ font-size: 0.85rem; font-weight: 700; color: #0e3018; margin-bottom: 0.8rem; padding-bottom: 0.5rem; border-bottom: 2px solid rgba(40,100,60,0.35); }}
-.metric-row {{ display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0.6rem; margin: 0.6rem 0; }}
-.metric-card {{ background: rgba(140,195,120,0.55); border: 1.5px solid rgba(60,120,50,0.50); border-top: 2px solid rgba(60,120,50,0.70); border-radius: 12px; padding: 0.75rem 1rem; }}
-.metric-label {{ font-size: 0.68rem; font-weight: 700; color: #1a3a10; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.25rem; }}
-.metric-value {{ font-size: 1.3rem; font-weight: 800; color: #0d2008; overflow-wrap: anywhere; }}
-.disease-banner {{ background: rgba(220,80,80,0.08); border: 1px solid rgba(200,80,80,0.22); border-left: 3px solid #d47070; border-radius: 0 10px 10px 0; padding: 0.8rem 1rem; margin-bottom: 0.8rem; }}
-.healthy-banner {{ background: rgba(60,160,100,0.12); border: 1px solid rgba(60,160,100,0.28); border-left: 3px solid #4aaa78; border-radius: 0 10px 10px 0; padding: 0.8rem 1rem; margin-bottom: 0.8rem; }}
-.banner-title {{ font-size: 0.98rem; font-weight: 700; color: #1a3228; }}
-.banner-sub {{ font-size: 0.76rem; color: #2a4a20; margin-top: 0.2rem; font-weight: 600; }}
-.treatment-box {{ background: rgba(160,200,120,0.35); border: 1px solid rgba(100,140,60,0.32); border-left: 3px solid #6aaa40; border-radius: 0 10px 10px 0; padding: 0.85rem 1rem; margin-top: 0.8rem; }}
-.treatment-title {{ font-size: 0.65rem; color: #1a3010; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.3rem; }}
-.treatment-text {{ font-size: 0.82rem; color: #1a3010; line-height: 1.65; font-weight: 600; }}
-.pred-label {{ font-size: 0.82rem; font-weight: 700; color: #1e3a10; margin-bottom: 0.15rem; display: block; }}
-.placeholder-box {{ background: rgba(185,225,195,0.80); border: 1.5px dashed rgba(60,120,80,0.40); border-radius: 14px; padding: 2.5rem 2rem; text-align: center; margin-top: 1rem; }}
-.placeholder-text {{ font-size: 0.80rem; font-weight: 600; color: #1e4028; }}
-[data-testid="stFileUploader"] label, [data-testid="stFileUploader"] label p {{ color: #1a3a10 !important; font-weight: 700 !important; font-size: 0.94rem !important; }}
-[data-testid="stFileUploader"] {{ background: rgba(255,250,240,0.85); border-radius: 0 0 16px 16px; padding: 0.2rem 0.9rem 0.7rem; }}
-.upload-label {{ background: rgba(255,250,240,0.85); border-radius: 16px 16px 0 0; padding: 0.7rem 0.9rem 0.3rem; color: #1a3a10; font-weight: 700; font-size: 0.94rem; margin-bottom: -1rem; }}
-.steps-grid {{ display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0.65rem; margin: 0.5rem 0 1rem; }}
-.step-card {{ background: rgba(185,225,195,0.97); border: 1.5px solid rgba(60,120,80,0.35); border-top: 2px solid rgba(60,120,80,0.55); border-radius: 14px; padding: 0.9rem; box-shadow: 0 4px 14px rgba(0,80,40,0.10); }}
-.step-number {{ font-size: 1.3rem; font-weight: 700; color: rgba(46,100,60,0.35); line-height: 1; }}
-.step-title {{ font-size: 0.82rem; font-weight: 700; color: #1e4228; margin: 0.3rem 0 0.2rem; }}
-.step-desc {{ font-size: 0.73rem; color: #1e4028; line-height: 1.55; font-weight: 500; }}
-.crops-grid {{ display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 0.5rem; margin: 0.5rem 0; }}
-.crop-pill {{ background: rgba(185,225,195,0.97); border: 1.5px solid rgba(60,120,80,0.30); border-radius: 10px; padding: 0.55rem 0.3rem; text-align: center; font-size: 0.73rem; color: #1e4228; font-weight: 600; box-shadow: 0 2px 8px rgba(0,80,40,0.08); }}
-.crop-emoji {{ font-size: 1.1rem; display: block; margin-bottom: 0.18rem; }}
-.section-label {{ display: inline-block; font-size: 0.65rem; font-weight: 700; color: #1e3a18; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 0.6rem; background: rgba(255,250,240,0.85); padding: 0.2rem 0.8rem; border-radius: 999px; }}
-.gradcam-note {{ font-size: 0.72rem; color: #2a4a20; font-weight: 600; margin-top: 0.5rem; text-align: center; font-style: italic; }}
-.footer {{ text-align: center; color: #1e3a18; padding: 1.2rem; font-size: 0.72rem; line-height: 1.9; border-top: 1px solid rgba(80,140,100,0.18); margin-top: 1rem; font-weight: 500; background: rgba(255,250,240,0.80); border-radius: 16px; }}
-@media (max-width: 760px) {{
-    .stat-grid {{ grid-template-columns: repeat(2,minmax(0,1fr)); }}
-    .steps-grid {{ grid-template-columns: minmax(0,1fr); }}
-    .crops-grid {{ grid-template-columns: repeat(3,minmax(0,1fr)); }}
-    .hero h1 {{ font-size: 2.1rem; }}
-}}
 /* Hindi / Marathi: a little more line height so matras (ि ी ु ू) are never cut */
-{'''.stApp p, .stApp div, .stApp span, .stApp label, .stApp summary { line-height: 1.7; }
-.stat-number, .metric-value, .step-number { line-height: 1.4 !important; }
-.stat-label, .metric-label, .treatment-title, .section-label, .hero-badge { font-size: 0.78rem !important; }''' if DEV else ''}
+{'.stApp p, .stApp div, .stApp span, .stApp label, .stApp summary { line-height: 1.7; }' if DEV else ''}
+/* Streamlit's own "Running ..." status is replaced by our loader */
+[data-testid="stStatusWidget"] {{ display: none !important; }}
 
 /* soft staggered fade when the language changes (each block ~40 ms after the previous) */
 .fx {{ animation: fxIn .42s cubic-bezier(.22,.61,.36,1) both; animation-delay: calc(var(--i, 0) * 40ms); }}
@@ -186,15 +110,6 @@ def fx(html, i=0):
     return f'<div class="fx" lang="{lang}" style="--i:{i}">{html}</div>'
 
 
-def pbar(pct, h=8):
-    return (
-        '<div style="background:rgba(60,120,80,0.18);border-radius:999px;'
-        f'height:{h}px;overflow:hidden;margin:0.25rem 0 0.6rem;">'
-        f'<div style="width:{pct:.1f}%;background:#2e7d52;height:100%;border-radius:999px;"></div>'
-        '</div>'
-    )
-
-
 def speak_button(text, key="speak"):
     """🔊 button that reads `text` aloud, only when tapped. Always shown, in every language."""
     req = ss.get(key)          # set by the button when the browser had no voice: {"n": request id}
@@ -204,6 +119,27 @@ def speak_button(text, key="speak"):
     speaker(text=text, lang=lang, speech=LANGS[lang]["speech"], label=t("speak", lang),
             fail=t("speak_fail", lang), audio=audio, key=key, default=None)
 
+
+@st.cache_resource(show_spinner=False)
+def ai_engine():
+    """Starts loading the AI model in a background thread, once, when the app starts.
+    The farmer can log in and look around while torch and the model load."""
+    box = {"ready": False, "error": None}
+
+    def work():
+        try:
+            import model_core                      # torch etc. (slow) — model code unchanged
+            box["model"], box["class_names"] = model_core.load_model()
+            box["core"] = model_core
+            box["ready"] = True
+        except Exception as e:                     # e.g. best_model.pth missing
+            box["error"] = repr(e)
+
+    threading.Thread(target=work, name="load-ai", daemon=True).start()
+    return box
+
+
+ai = ai_engine()
 
 # ---------------- the 3D farm (always first, so it never reloads) ----------------
 farm_scene(ui=i18n.ui_table(), langs=LANGS, lang=lang, chosen=ss.lang_chosen,
@@ -219,81 +155,121 @@ if ss.page != "work":
     st.stop()
 
 # =====================================================================
-# CHECK CROP page (upload, results, Grad-CAM) — model code unchanged
+# CHECK CROP page — glass cards on the blurred farm still (the farm frame shows it behind)
 # =====================================================================
+st.markdown("""
+<style>
+:root {
+  --kg-glass: rgba(255,250,240,.82); --kg-quiet: rgba(255,250,240,.62); --kg-ink: #2b2116; --kg-soft: #6d5a45;
+  --kg-line: rgba(90,60,30,.18); --kg-field: rgba(255,253,248,.9); --kg-track: rgba(90,60,30,.14);
+  --kg-green: #2f8f3a; --kg-green2: #25702e; --kg-red: #c0533a; --kg-dash: #b99b78;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --kg-glass: rgba(32,24,16,.80); --kg-quiet: rgba(32,24,16,.58); --kg-ink: #f7efe2; --kg-soft: #d9c8b0;
+  --kg-line: rgba(255,230,190,.18); --kg-field: rgba(42,32,23,.9); --kg-track: rgba(255,230,190,.14); --kg-dash: #7d6448; --kg-red: #e98a6f;
+} }
+/* room below the farm's top bar (logo + language) so nothing slides under it */
+[data-testid="stMainBlockContainer"] { max-width: 1000px; padding: 1.1rem 1rem 3rem !important; }
+.stApp [data-testid="stMain"] p, .stApp [data-testid="stMain"] li, .stApp [data-testid="stMain"] span { color: var(--kg-ink); }
 
-# heavy libraries are loaded only here, so the login card appears quickly
-import torch
-import torch.nn as nn
-import torchvision.transforms as transforms
-import torchvision.models as models
-from PIL import Image
-import numpy as np
-import cv2
+/* the glass card: same look as the login card */
+.st-key-upload_card, .st-key-result_card {
+  background: var(--kg-glass); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid var(--kg-line); border-radius: 24px; padding: 26px; box-shadow: 0 20px 50px rgba(60,35,10,.22);
+  color: var(--kg-ink); animation: kgRise .5s ease both;
+}
+@keyframes kgRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.kg-h { font-size: 26px; font-weight: 700; line-height: 1.25; margin: 0 0 6px; color: var(--kg-ink); }
+.kg-sub { font-size: 15px; color: var(--kg-soft) !important; margin: 0 0 4px; }
+.kg-label { font-size: 13px; font-weight: 600; color: var(--kg-soft) !important; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 6px; }
 
-@st.cache_resource
-def load_model():
-    with open('class_names.json') as f:
-        class_names = json.load(f)
-    model = models.resnet50(weights=None)
-    model.fc = nn.Sequential(
-        nn.Linear(2048, 512), nn.ReLU(), nn.Dropout(0.4), nn.Linear(512, 38)
-    )
-    model.load_state_dict(torch.load('best_model.pth', map_location='cpu'))
-    model.eval()
-    return model, class_names
+/* back button: glass pill */
+.st-key-back_home button {
+  background: var(--kg-glass) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid var(--kg-line) !important; color: var(--kg-ink) !important; border-radius: 999px !important;
+  min-height: 44px; padding: 0 18px !important; font-weight: 600 !important; box-shadow: 0 8px 24px rgba(60,35,10,.15);
+}
+.st-key-back_home button p { color: var(--kg-ink) !important; font-weight: 600; }
 
-def generate_gradcam(model, tensor, class_idx):
-    gradients = []
-    activations = []
+/* drop zone: dashed, like the design's photo box */
+[data-testid="stFileUploaderDropzone"] {
+  background: var(--kg-field) !important; border: 2px dashed var(--kg-dash) !important; border-radius: 18px !important;
+  padding: 22px !important; min-height: 96px; justify-content: center;
+}
+[data-testid="stFileUploaderDropzone"] button[data-testid="stBaseButton-secondary"],
+.st-key-open_camera button, [data-testid="stCameraInputButton"] {
+  background: var(--kg-green) !important; color: #fff !important; border: 0 !important; border-radius: 14px !important;
+  min-height: 48px; padding: 0 22px !important; box-shadow: 0 6px 16px rgba(47,143,58,.28);
+}
+.st-key-open_camera button p { color: #fff !important; font-weight: 600; }
+.st-key-close_camera button { background: transparent !important; border: 1px solid var(--kg-line) !important; border-radius: 999px !important; }
+.st-key-close_camera button p { color: var(--kg-soft) !important; }
+/* "Take photo" only on phones / small screens (desktop: drag & drop or choose a file) */
+@media (min-width: 761px) { .st-key-open_camera { display: none !important; } }
+[data-testid="stFileUploaderFile"] { color: var(--kg-ink); }
 
-    def backward_hook(module, grad_input, grad_output):
-        gradients.append(grad_output[0])
+/* small loader in our style */
+.kg-loader { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; margin-top: 12px;
+  background: var(--kg-field); border: 1px solid var(--kg-line); color: var(--kg-ink); font-weight: 600; font-size: 15px; }
+.kg-spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid var(--kg-green); border-right-color: transparent; animation: kgSpin .8s linear infinite; }
+@keyframes kgSpin { to { transform: rotate(360deg); } }
+.kg-note { font-size: 14px; color: var(--kg-soft) !important; margin: 12px 0 0; }
+.kg-err { color: var(--kg-red) !important; font-weight: 600; }
 
-    def forward_hook(module, input, output):
-        activations.append(output)
+/* result */
+.kg-banner { border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; border: 1px solid var(--kg-line); }
+.kg-banner.bad { background: color-mix(in srgb, var(--kg-red) 12%, transparent); border-left: 4px solid var(--kg-red); }
+.kg-banner.good { background: color-mix(in srgb, var(--kg-green) 14%, transparent); border-left: 4px solid var(--kg-green); }
+.kg-banner .d { font-size: 22px; font-weight: 700; line-height: 1.3; color: var(--kg-ink); }
+.kg-banner .c { font-size: 14px; color: var(--kg-soft) !important; margin-top: 2px; }
+.kg-conf { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 600; color: var(--kg-soft); }
+.kg-conf b { font-size: 20px; color: var(--kg-ink); }
+.kg-bar { height: 10px; border-radius: 999px; background: var(--kg-track); overflow: hidden; margin: 6px 0 14px; }
+.kg-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8bc34a, var(--kg-green)); }
+.kg-bar.sm { height: 7px; margin: 4px 0 10px; }
+.kg-treat { background: var(--kg-field); border: 1px solid var(--kg-line); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
+.kg-treat .t { font-size: 15px; line-height: 1.65; color: var(--kg-ink); font-weight: 500; }
+.kg-top3 { margin-top: 6px; }
+.kg-top3 summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--kg-soft); padding: 6px 0; }
+.kg-top3 .r { font-size: 14px; color: var(--kg-ink); display: flex; justify-content: space-between; gap: 8px; }
+.st-key-result_card [data-testid="stImage"] img { border-radius: 14px; border: 1px solid var(--kg-line); }
+.kg-cap { font-size: 13px; font-weight: 600; color: var(--kg-soft) !important; text-align: center; margin: 6px 0 0; }
 
-    handle_f = model.layer4.register_forward_hook(forward_hook)
-    handle_b = model.layer4.register_full_backward_hook(backward_hook)
+/* quieter sections below */
+.kg-quiet { background: var(--kg-quiet); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--kg-line);
+  border-radius: 20px; padding: 18px 20px; margin-top: 18px; }
+.kg-quiet h3 { font-size: 15px; font-weight: 700; margin: 0 0 12px; padding: 0; color: var(--kg-ink); }
+.kg-steps { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+.kg-step .n { font-size: 13px; font-weight: 700; color: var(--kg-green); }
+.kg-step .h { font-size: 14px; font-weight: 600; color: var(--kg-ink); margin: 2px 0; }
+.kg-step .p { font-size: 13px; line-height: 1.55; color: var(--kg-soft) !important; }
+.kg-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.kg-facts span { font-size: 12.5px; color: var(--kg-soft) !important; border: 1px solid var(--kg-line); border-radius: 999px; padding: 3px 10px; }
+.kg-crops { display: flex; flex-wrap: wrap; gap: 8px; }
+.kg-crops span { font-size: 13.5px; color: var(--kg-ink); background: var(--kg-field); border: 1px solid var(--kg-line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+.kg-foot { text-align: center; font-size: 12.5px; line-height: 1.8; color: var(--kg-soft) !important; margin-top: 18px; }
+@media (max-width: 760px) {
+  .st-key-upload_card, .st-key-result_card { padding: 18px; border-radius: 20px; }
+  .kg-h { font-size: 22px; } .kg-banner .d { font-size: 19px; }
+  .kg-steps { grid-template-columns: minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .kg-spin { animation: none; } .st-key-upload_card, .st-key-result_card { animation: none; } }
+</style>""" + f"""
+<style>
+/* Streamlit's camera buttons, in the chosen language */
+[data-testid="stCameraInputButton"] {{ font-size: 0 !important; }}
+[data-testid="stCameraInputButton"]::after {{ content: "{css_text(t('take_photo', lang))}"; font-size: 15px; font-weight: 600; }}
+[data-testid="stCameraInputButton"]:has(svg)::after {{ content: "{css_text(t('retake_photo', lang))}"; }}
+</style>""", unsafe_allow_html=True)
 
-    output = model(tensor)
-    model.zero_grad()
-    output[0, class_idx].backward()
 
-    handle_f.remove()
-    handle_b.remove()
+def loader(text):
+    return f'<div class="kg-loader" role="status"><span class="kg-spin" aria-hidden="true"></span>{text}</div>'
 
-    grads = gradients[0].detach()
-    acts = activations[0].detach()
-    weights = grads.mean(dim=[2, 3], keepdim=True)
 
-    cam = (weights * acts).sum(dim=1, keepdim=True)
-    cam = torch.relu(cam)
-    cam = cam.squeeze().numpy()
-
-    cam = cam - cam.min()
-    if cam.max() > 0:
-        cam = cam / cam.max()
-    cam = (cam * 255).astype(np.uint8)
-
-    cam_resized = cv2.resize(cam, (224, 224))
-    heatmap = cv2.applyColorMap(cam_resized, cv2.COLORMAP_JET)
-    heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
-
-    orig = tensor.squeeze().permute(1, 2, 0).numpy()
-    orig = orig * np.array([0.229, 0.224, 0.225]) + np.array([0.485, 0.456, 0.406])
-    orig = np.clip(orig * 255, 0, 255).astype(np.uint8)
-
-    overlay = cv2.addWeighted(orig, 0.55, heatmap, 0.45, 0)
-    return Image.fromarray(overlay)
-
-transform = transforms.Compose([
-    transforms.Resize(256), transforms.CenterCrop(224),
-    transforms.ToTensor(),
-    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
-])
-
-model, class_names = load_model()
+def strip(s):
+    """'🎯 Confidence' -> 'Confidence' (drops a leading emoji from older labels)."""
+    return s.split(" ", 1)[1] if s[:1] and not s[:1].isalnum() and " " in s else s
 
 
 def back_to_farm():
@@ -302,61 +278,60 @@ def back_to_farm():
 
 st.button(t("back_home", lang), key="back_home", on_click=back_to_farm)
 
-st.markdown(fx(f"""
-<div class="hero">
-    <div class="hero-badge">{t("badge_text", lang)}</div>
-    <h1>{t("title_pre", lang)}<span class="g">{t("title_post", lang)}</span></h1>
-    <p>{t("hero_sub", lang)}</p>
-</div>
-""", 0), unsafe_allow_html=True)
+# ---------- 1. the upload card ----------
+ss.setdefault("camera", False)
+with st.container(key="upload_card"):
+    st.markdown(fx(f'<div class="kg-h">{t("check_title", lang)}</div><p class="kg-sub">{t("check_sub", lang)}</p>'
+                   f'<p class="kg-note" style="margin:6px 0 2px">{t("drop_hint", lang)}</p>', 0), unsafe_allow_html=True)
+    # The widget's own label stays fixed (so switching language keeps the photo); our words are above.
+    uploaded_file = st.file_uploader("leaf photo", type=["jpg", "jpeg", "png"], key="leaf_photo", label_visibility="collapsed")
+    shot = None
+    if ss.camera:
+        shot = st.camera_input("leaf camera", key="leaf_cam", label_visibility="collapsed")
+        st.button(t("close_camera", lang), key="close_camera", on_click=lambda: ss.update(camera=False))
+    else:
+        st.button(t("take_photo", lang), key="open_camera", on_click=lambda: ss.update(camera=True))
+    if ai["error"]:
+        st.markdown(f'<p class="kg-note kg-err">{t("ai_error", lang)}</p>', unsafe_allow_html=True)
+    elif not ai["ready"]:
+        st.markdown(loader(t("ai_loading", lang)), unsafe_allow_html=True)
 
-st.markdown(fx(f"""
-<div class="stat-grid">
-    <div class="stat-card"><div class="stat-number">{t("num_acc", lang)}</div><div class="stat-label">{t("stat_acc", lang)}</div></div>
-    <div class="stat-card"><div class="stat-number">{t("num_cls", lang)}</div><div class="stat-label">{t("stat_cls", lang)}</div></div>
-    <div class="stat-card"><div class="stat-number">{t("num_imgs", lang)}</div><div class="stat-label">{t("stat_imgs", lang)}</div></div>
-    <div class="stat-card"><div class="stat-number">{t("num_crops", lang)}</div><div class="stat-label">{t("stat_crops", lang)}</div></div>
-</div>
-""", 1), unsafe_allow_html=True)
+        @st.fragment(run_every=1.0)
+        def wait_for_ai():   # checks every second; redraws the page once the AI is ready
+            if ai["ready"] or ai["error"]:
+                st.rerun()
+        wait_for_ai()
 
-st.markdown('<hr class="divider">', unsafe_allow_html=True)
-
-# The widget's own label stays fixed (so switching language keeps the uploaded photo);
-# the translated label is shown just above it.
-st.markdown(fx(f'<div class="upload-label">{t("uploader_lbl", lang)}</div>', 2), unsafe_allow_html=True)
-uploaded_file = st.file_uploader("leaf photo", type=["jpg", "jpeg", "png"], key="leaf_photo", label_visibility="collapsed")
-
+source = shot or uploaded_file
 image = None
-if uploaded_file:
+if source:
+    from PIL import Image          # small and quick; the heavy AI libraries load in the background
     try:
-        image = Image.open(uploaded_file).convert('RGB')
+        image = Image.open(source).convert('RGB')
     except Exception:
-        st.error(t("err_read_image", lang))
+        st.markdown(f'<p class="kg-note kg-err">{t("err_read_image", lang)}</p>', unsafe_allow_html=True)
 
-if not image:
-    st.markdown(fx(f'<div class="placeholder-box"><div style="font-size:1.6rem;margin-bottom:0.4rem;">🌿</div><div class="placeholder-text">{t("placeholder", lang)}</div></div>', 2), unsafe_allow_html=True)
-else:
-    left, right = st.columns([1, 1], gap="large")
-
-    with left:
-        st.markdown(fx(f'<div class="glass-panel"><div class="panel-title">{t("preview_title", lang)}</div></div>', 2), unsafe_allow_html=True)
-        st.image(image, use_container_width=True)
-
-    with right:
+# ---------- 2. the result card ----------
+if image is not None and ai["ready"]:
+    core, model, class_names = ai["core"], ai["model"], ai["class_names"]
+    torch = core.torch
+    with st.container(key="result_card"):
         # The prediction is worked out once per photo and remembered,
         # so switching language later is instant (same numbers, new words).
-        cache_id = getattr(uploaded_file, "file_id", None) or uploaded_file.name
+        cache_id = getattr(source, "file_id", None) or getattr(source, "name", "photo")
         if ss.get("result_id") != cache_id:
-            with st.spinner("🔬 " + t("analyzing", lang)):
-                tensor = transform(image).unsqueeze(0)
+            busy = st.empty()
+            busy.markdown(loader(t("analyzing", lang)), unsafe_allow_html=True)
+            tensor = core.transform(image).unsqueeze(0)
 
-                with torch.no_grad():
-                    output = model(tensor)
-                    probs = torch.softmax(output, 1)[0]
-                    top3 = torch.topk(probs, 3)
+            with torch.no_grad():
+                output = model(tensor)
+                probs = torch.softmax(output, 1)[0]
+                top3 = torch.topk(probs, 3)
 
-                pred_idx = top3.indices[0].item()
-                gradcam_img = generate_gradcam(model, tensor, pred_idx)
+            pred_idx = top3.indices[0].item()
+            gradcam_img = core.generate_gradcam(model, tensor, pred_idx)
+            busy.empty()
 
             ss.result_id = cache_id
             ss.result = {
@@ -367,100 +342,56 @@ else:
             }
         res = ss.result
         pred, conf = res["pred"], res["conf"]
-        translated_crop, translated_disease, healthy = i18n.describe(pred, lang)
+        crop, disease, healthy = i18n.describe(pred, lang)
         advice = i18n.treatment(pred, lang)
 
         if healthy:
-            banner = (
-                '<div class="healthy-banner">'
-                f'<div class="banner-title">✅ {translated_crop} — {t("healthy_title", lang)}</div>'
-                f'<div class="banner-sub">{t("healthy_sub", lang)}</div>'
-                '</div>'
-            )
+            banner = (f'<div class="kg-banner good"><div class="d">✅ {crop} — {t("healthy_title", lang)}</div>'
+                      f'<div class="c">{t("healthy_sub", lang)}</div></div>')
         else:
-            banner = (
-                '<div class="disease-banner">'
-                f'<div class="banner-title">⚠️ {translated_disease}</div>'
-                f'<div class="banner-sub">({translated_crop})</div>'
-                '</div>'
-            )
+            banner = (f'<div class="kg-banner bad"><div class="d">⚠️ {disease}</div>'
+                      f'<div class="c">{strip(t("crop_lbl", lang))}: {crop}</div></div>')
+        top3_rows = "".join(
+            f'<div class="r"><span>{i18n.label(c, lang)}</span><span>{p:.1f}%</span></div>'
+            f'<div class="kg-bar sm"><i style="width:{p:.1f}%"></i></div>' for c, p in res["top3"])
 
-        metrics = (
-            '<div class="metric-row">'
-            f'<div class="metric-card"><div class="metric-label">{t("crop_lbl", lang)}</div>'
-            f'<div class="metric-value">{translated_crop}</div></div>'
-            f'<div class="metric-card"><div class="metric-label">{t("conf_lbl", lang)}</div>'
-            f'<div class="metric-value">{conf:.1f}%</div></div>'
-            '</div>'
-        )
+        text_col, img_col = st.columns([1.1, 1], gap="large")
+        with text_col:
+            st.markdown(fx(
+                f'<p class="kg-label">{strip(t("analysis_title", lang))}</p>{banner}'
+                f'<div class="kg-conf"><span>{strip(t("conf_lbl", lang))}</span><b>{conf:.1f}%</b></div>'
+                f'<div class="kg-bar"><i style="width:{conf:.1f}%"></i></div>'
+                f'<div class="kg-treat"><p class="kg-label">{strip(t("treatment_lbl", lang))}</p>'
+                f'<div class="t">{advice}</div></div>', 1),
+                unsafe_allow_html=True)
+            title_words = f"{crop}, {t('healthy_title', lang)}" if healthy else f"{disease}, {crop}"
+            speak_button(f"{title_words}. {strip(t('conf_lbl', lang))}: {conf:.0f}%. {advice}", key="speak_result")
+            st.markdown(fx(f'<details class="kg-top3"><summary>{strip(t("top3_lbl", lang))}</summary>{top3_rows}</details>', 2),
+                        unsafe_allow_html=True)
+        with img_col:
+            col_a, col_b = st.columns(2, gap="small")
+            with col_a:
+                st.image(image, use_container_width=True)
+                st.markdown(f'<p class="kg-cap">{t("photo_lbl", lang)}</p>', unsafe_allow_html=True)
+            with col_b:
+                st.image(res["gradcam"], use_container_width=True)
+                st.markdown(f'<p class="kg-cap">{t("heatmap_lbl", lang)}</p>', unsafe_allow_html=True)
+            st.markdown(fx(f'<p class="kg-note">{t("gradcam_desc", lang)}</p>', 3), unsafe_allow_html=True)
 
-        conf_bar = pbar(conf, 9)
+# ---------- 3. quieter sections: how it works, supported crops ----------
+steps = "".join(
+    f'<div class="kg-step"><div class="n">{t(f"step{i}_num", lang)}</div><div class="h">{t(f"step{i}_t", lang)}</div>'
+    f'<div class="p">{t(f"step{i}_d", lang)}</div></div>' for i in (1, 2, 3))
+facts = "".join(f'<span>{t("num_" + k, lang)} {t("stat_" + k, lang)}</span>' for k in ("acc", "cls", "imgs", "crops"))
+st.markdown(fx(f'<div class="kg-quiet"><h3>{t("how_works", lang)}</h3><div class="kg-steps">{steps}</div>'
+               f'<div class="kg-facts">{facts}</div></div>', 4), unsafe_allow_html=True)
 
-        treatment = (
-            '<div class="treatment-box">'
-            f'<div class="treatment-title">{t("treatment_lbl", lang)}</div>'
-            f'<div class="treatment-text">{advice}</div>'
-            '</div>'
-        )
-
-        top3_rows = ''
-        for cls, prob in res["top3"]:
-            top3_rows += f'<span class="pred-label">{i18n.label(cls, lang)}: {prob:.1f}%</span>' + pbar(prob, 7)
-
-        top3_block = (
-            '<details style="margin-top:0.8rem;">'
-            '<summary style="cursor:pointer;font-size:0.82rem;font-weight:700;color:#1e3a08;'
-            'padding:0.5rem;background:rgba(140,190,100,0.30);border-radius:8px;list-style:none;">'
-            f'{t("top3_lbl", lang)}</summary>'
-            '<div style="padding:0.6rem 0.2rem 0.2rem;">' + top3_rows + '</div>'
-            '</details>'
-        )
-
-        html = (
-            '<div class="glass-panel">'
-            f'<div class="panel-title">{t("analysis_title", lang)}</div>'
-            + banner + metrics + conf_bar + treatment + top3_block +
-            '</div>'
-        )
-
-        st.markdown(fx(html, 3), unsafe_allow_html=True)
-        title_words = f"{translated_crop}, {t('healthy_title', lang)}" if healthy else f"{translated_disease}, {translated_crop}"
-        speak_button(f"{title_words}. {t('conf_lbl', lang)[2:]}: {conf:.0f}%. {advice}", key="speak_result")
-
-    # Grad-CAM section
-    st.markdown('<hr class="divider">', unsafe_allow_html=True)
-    st.markdown(fx(f'<div class="glass-panel"><div class="panel-title">{t("gradcam_title", lang)}</div><div class="gradcam-note">{t("gradcam_desc", lang)}</div></div>', 4), unsafe_allow_html=True)
-    col1, col2, col3 = st.columns([1.2, 1, 1.2])
-    with col2:
-        st.image(res["gradcam"], use_container_width=True)
-
-st.markdown('<hr class="divider">', unsafe_allow_html=True)
-st.markdown(fx(f'<div class="section-label">{t("how_works", lang)}</div>', 5), unsafe_allow_html=True)
-
-st.markdown(fx(f"""
-<div class="steps-grid">
-    <div class="step-card"><div class="step-number">{t("step1_num", lang)}</div><div class="step-title">{t("step1_t", lang)}</div><div class="step-desc">{t("step1_d", lang)}</div></div>
-    <div class="step-card"><div class="step-number">{t("step2_num", lang)}</div><div class="step-title">{t("step2_t", lang)}</div><div class="step-desc">{t("step2_d", lang)}</div></div>
-    <div class="step-card"><div class="step-number">{t("step3_num", lang)}</div><div class="step-title">{t("step3_t", lang)}</div><div class="step-desc">{t("step3_d", lang)}</div></div>
-</div>
-""", 6), unsafe_allow_html=True)
-
-# Supported Crops Elements
 pill_crops = [
     ("🍎", "Apple"), ("🌽", "Corn (maize)"), ("🍇", "Grape"), ("🥔", "Potato"), ("🍅", "Tomato"),
     ("🍑", "Peach"), ("🍒", "Cherry (including sour)"), ("🫐", "Blueberry"), ("🌶️", "Pepper, bell"),
     ("🍓", "Strawberry"), ("🌿", "Soybean"), ("🎃", "Squash"), ("🍊", "Orange"), ("🍇", "Raspberry")
 ]
-
-crop_pills_html = ""
-for emoji, c_key in pill_crops:
-    crop_pills_html += f'<div class="crop-pill"><span class="crop-emoji">{emoji}</span>{i18n.crop_name(c_key, lang)}</div>'
-
-st.markdown(fx(f'<div class="section-label">{t("supported_crops", lang)}</div>', 7), unsafe_allow_html=True)
-st.markdown(fx(f'<div class="crops-grid">{crop_pills_html}</div>', 8), unsafe_allow_html=True)
-
-st.markdown(fx(f"""
-<div class="footer">
-    {t("footer_text", lang)}
-</div>
-""", 9), unsafe_allow_html=True)
+crops_html = "".join(f'<span>{e} {i18n.crop_name(c, lang)}</span>' for e, c in pill_crops)
+st.markdown(fx(f'<div class="kg-quiet"><h3>{t("supported_crops", lang)}</h3><div class="kg-crops">{crops_html}</div></div>', 5),
+            unsafe_allow_html=True)
+st.markdown(fx(f'<div class="kg-foot">{t("footer_text", lang)}</div>', 6), unsafe_allow_html=True)
