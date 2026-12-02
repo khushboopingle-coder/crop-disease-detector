@@ -148,16 +148,55 @@ def ai_engine():
 ai = ai_engine()
 
 
+def _clean(v):
+    return str(v).strip().strip('"').strip("'").strip() if v else None
+
+
+def gemini_key():
+    """(key, model, where it was found). Looks in Streamlit secrets (top level, or inside any
+    [section]), then in environment variables. Never shown on screen."""
+    import os
+    try:
+        sec = st.secrets.to_dict()
+    except Exception:                         # no secrets file at all
+        sec = {}
+    found = {}
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL"):
+        v, where = sec.get(name), "secrets"
+        if not v:                              # e.g. [gemini] GEMINI_API_KEY = "..."
+            for sect, vals in sec.items():
+                if isinstance(vals, dict):
+                    for k2, v2 in vals.items():
+                        if k2.upper() in (name, name.replace("GEMINI_", "")) and v2:
+                            v, where = v2, f"secrets [{sect}]"
+        if not v and os.environ.get(name):
+            v, where = os.environ[name], "environment"
+        found[name] = (_clean(v), where if v else None)
+    key, where = found["GEMINI_API_KEY"] if found["GEMINI_API_KEY"][0] else found["GOOGLE_API_KEY"]
+    return key, found["GEMINI_MODEL"][0], where
+
+
+def search_backend():
+    import os
+    try:
+        v = st.secrets.get("SEARCH_BACKEND")
+    except Exception:
+        v = None
+    return _clean(v or os.environ.get("SEARCH_BACKEND")) or "auto"
+
+
 @st.cache_resource(show_spinner=False)
 def kb_engine():
-    """Loads Kisan Mitra's search model and index in the background, once, when the app starts."""
+    """Kisan Mitra's search, once, when the app starts. Keyword search is ready at once; the better
+    search (local model on a big computer, or Gemini embeddings on the cloud) loads in the background."""
     box = {"ready": False, "error": None}
 
     def work():
         try:
             import kisan_kb
-            kisan_kb.warm_up()
+            kisan_kb.documents(); kisan_kb._bm25()
             box["ready"] = True
+            kisan_kb.warm_up(gemini_key()[0], search_backend())
         except Exception as e:
             box["error"] = repr(e)
 
@@ -312,13 +351,6 @@ if ss.page == "ask":
     import re as _re
     import kisan_answer
 
-    def gemini_key():
-        try:
-            return st.secrets.get("GEMINI_API_KEY"), st.secrets.get("GEMINI_MODEL")
-        except Exception:                     # no secrets file
-            import os
-            return os.environ.get("GEMINI_API_KEY"), os.environ.get("GEMINI_MODEL")
-
     st.markdown("""<style>
     [class*="st-key-bot_"], [class*="st-key-me_"] { border-radius: 20px; padding: 14px 18px; margin: 10px 0;
       border: 1px solid var(--kg-line); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
@@ -343,6 +375,14 @@ if ss.page == "ask":
       -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
     [data-testid="stChatInput"] textarea { font-size: 16px !important; color: var(--kg-ink) !important; }
     [data-testid="stBottomBlockContainer"], [data-testid="stBottom"] > div { background: transparent !important; }
+    /* only the page area scrolls, below the farm's top bar; the chat box sits at the bottom and
+       the messages stop above it, so nothing hides under the bar or under the box */
+    [data-testid="stAppViewContainer"] { height: 100vh; height: 100dvh; overflow: hidden !important; }
+    [data-testid="stMain"] { overflow-y: auto !important; overscroll-behavior: contain; }
+    [data-testid="stMainBlockContainer"] { padding-top: 1.6rem !important; padding-bottom: 11rem !important; }
+    [data-testid="stBottomBlockContainer"] { padding-bottom: 1.2rem !important; padding-top: .6rem !important; }
+    .kg-debug { font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; background: var(--kg-field);
+      border: 1px dashed var(--kg-dash); border-radius: 14px; padding: 12px 14px; color: var(--kg-ink) !important; }
     </style>""", unsafe_allow_html=True)
 
     kb = kb_engine()
@@ -358,7 +398,7 @@ if ss.page == "ask":
             st.markdown(f'<span class="kg-about">🌿 {t("chat_about", lang)}: {_html.escape(name)}</span>', unsafe_allow_html=True)
             st.button("✕ " + t("chat_clear_disease", lang), key="clear_disease", on_click=lambda: ss.update(chat_disease=None))
         # quick question chips, in the chosen language
-        asked = None
+        asked, about_leaf = None, False
         with st.container(key="chips"):
             cols = st.columns(3)
             for i, col in enumerate(cols, 1):
@@ -367,7 +407,7 @@ if ss.page == "ask":
         if ss.chat_disease:
             with st.container(key="chips2"):
                 if st.button(t("chip_disease", lang), key="chip_dis", use_container_width=True):
-                    asked = t("chip_disease", lang)
+                    asked, about_leaf = t("chip_disease", lang), True
         mic_val = mic(lang=lang, speech=LANGS[lang]["speech"], label=t("mic_btn", lang), listening=t("mic_listen", lang),
                       unsupported=t("mic_unsupported", lang), denied=t("mic_denied", lang), again=t("mic_again", lang),
                       key="mic", default=None)
@@ -461,16 +501,42 @@ if ss.page == "ask":
             show(len(ss.chat) - 1, ss.chat[-1])
             busy = st.empty()
             busy.markdown(loader(t("chat_thinking", lang)), unsafe_allow_html=True)
-            key, model_name = gemini_key()
+            key, model_name, _ = gemini_key()
             history = [(m["role"], m["text"]) for m in ss.chat[:-1]]
+            # the checked leaf is used ONLY for "Ask about this disease" (or "this disease" in the question);
+            # every other question is searched on its own words
+            this_dis = _re.search(r"this (disease|leaf|problem)|इस (रोग|बीमारी)|या रोग|ह्या रोग|हा रोग", question, _re.I)
+            use_dis = ss.chat_disease if (about_leaf or this_dis) else None
             res = kisan_answer.answer(question, ui_lang=lang, key=key, model=model_name,
-                                      disease_cls=ss.chat_disease, history=history)
+                                      disease_cls=use_dis, history=history)
             busy.empty()
+            ss.last_debug = {"question": question, "disease_used": use_dis, "mode": res["mode"],
+                             "ai_reason": res.get("ai_reason"), "matches": res.get("matches", [])}
             ss.chat.append({"role": "bot", "text": res["text"], "sources": res["sources"], "lang": res["lang"]})
             show(len(ss.chat) - 1, ss.chat[-1])
 
     if ss.chat:
         st.button("↺ " + t("chat_new", lang), key="new_chat", on_click=lambda: ss.update(chat=[]))
+
+    if st.query_params.get("debug") == "1":      # hidden view for the app owner: add ?debug=1 to the link
+        import kisan_kb
+        key, model_name, where = gemini_key()
+        k = kisan_kb.STATE
+        lines = [f"search backend : {k['backend']}  ({k['status']})",
+                 f"memory limit   : {k['memory_mb']} MB   (local model needs about 3000)",
+                 f"gemini index   : {k['embed_model'] or '-'}  {k['progress']}",
+                 f"search error   : {k['error'] or '-'}",
+                 f"GEMINI_API_KEY : " + (f"found in {where} ({len(key)} characters, starts {key[:4]}…)" if key else "NOT FOUND"),
+                 f"GEMINI_MODEL   : {model_name or '(default) ' + kisan_answer.MODELS[0]}",
+                 f"last AI problem: {kisan_answer.LAST['reason'] or '-'}  {kisan_answer.LAST['detail'] or ''}",
+                 f"last AI model  : {kisan_answer.LAST['model'] or '-'}"]
+        dbg = ss.get("last_debug")
+        if dbg:
+            lines += ["", f"question       : {dbg['question']}", f"leaf disease   : {dbg['disease_used'] or '- (not used)'}",
+                      f"answer mode    : {dbg['mode']}   ai_reason: {dbg['ai_reason'] or '-'}", "top 5 matches  :"]
+            lines += [f"  {m['score']:.3f}  [{m['kind']}/{m['backend']}]  {m['title']}" for m in dbg["matches"]]
+        with st.expander("🛠 debug"):
+            st.markdown(f'<div class="kg-debug">{_html.escape(chr(10).join(lines))}</div>', unsafe_allow_html=True)
     st.stop()
 
 # ---------- 1. the upload card ----------

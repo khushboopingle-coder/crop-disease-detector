@@ -14,7 +14,7 @@ from i18n import t
 HERE = Path(__file__).parent
 KCC_NO = "1800-180-1551"
 MODELS = ("gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash")
-MIN_SCORE = 0.38            # below this the knowledge base has nothing useful
+LAST = {"reason": None, "detail": None, "model": None}   # last Gemini problem (shown with ?debug=1)
 LANG_NAME = {"en": "English", "hi": "Hindi (Devanagari script)", "mr": "Marathi (Devanagari script)"}
 
 _banned = json.loads((HERE / "knowledge" / "banned_pesticides.json").read_text(encoding="utf-8"))
@@ -51,23 +51,64 @@ def _client(key):
     return genai.Client(api_key=key)
 
 
-def _generate(key, model_pref, system, prompt, temperature=0.2, max_tokens=900):
-    from google.genai import types
+class AIError(Exception):
+    """reason: key_invalid | quota | model | network | package | empty | other"""
+    def __init__(self, reason, detail=""):
+        super().__init__(f"{reason}: {detail}")
+        self.reason, self.detail = reason, str(detail)[:400]
+
+
+def why(e):
+    """Turn a Gemini error into a simple reason the owner can act on."""
+    if isinstance(e, AIError):
+        return e.reason
+    if isinstance(e, ImportError):
+        return "package"
+    m = f"{type(e).__name__} {e}".upper()
+    if any(w in m for w in ("API_KEY_INVALID", "API KEY NOT VALID", "API KEY EXPIRED", "PERMISSION_DENIED",
+                             "UNAUTHENTICATED", "401", "403")):
+        return "key_invalid"
+    if "429" in m or "RESOURCE_EXHAUSTED" in m or "QUOTA" in m:
+        return "quota"
+    if "404" in m or "NOT_FOUND" in m:
+        return "model"
+    if any(w in m for w in ("CONNECT", "TIMEOUT", "TIMED OUT", "NETWORK", "SSL", "503", "UNAVAILABLE", "GETADDRINFO")):
+        return "network"
+    return "other"
+
+
+def _generate(key, model_pref, system, prompt, temperature=0.2, max_tokens=2048):
+    try:
+        from google.genai import types
+    except ImportError as e:
+        raise AIError("package", e)
     client = _client(key)
     last = None
     for m in dict.fromkeys([model_pref, *MODELS]):
         if not m:
             continue
-        try:
-            r = client.models.generate_content(
-                model=m, contents=prompt,
-                config=types.GenerateContentConfig(system_instruction=system, temperature=temperature,
-                                                   max_output_tokens=max_tokens))
-            if r.text:
-                return r.text.strip()
-        except Exception as e:            # model name not available, quota, network...
-            last = e
-    raise RuntimeError(f"Gemini failed: {last}")
+        # gemini-2.5 "thinks" first and those hidden tokens use up max_output_tokens -> empty answer.
+        # So thinking is switched off; if a model does not know that setting, try once without it.
+        for think_off in (True, False):
+            try:
+                extra = {"thinking_config": types.ThinkingConfig(thinking_budget=0)} if think_off else {}
+                r = client.models.generate_content(
+                    model=m, contents=prompt,
+                    config=types.GenerateContentConfig(system_instruction=system, temperature=temperature,
+                                                       max_output_tokens=max_tokens, **extra))
+                if r.text and r.text.strip():
+                    LAST.update(reason=None, detail=None, model=m)
+                    return r.text.strip()
+                fin = getattr(r.candidates[0], "finish_reason", "?") if r.candidates else "no candidates"
+                last = AIError("empty", f"{m}: empty answer ({fin})")
+                break
+            except Exception as e:            # model name not available, quota, network...
+                last = e
+                if why(e) == "key_invalid":   # a wrong key will not work with any model
+                    raise AIError("key_invalid", e)
+                if why(e) != "other":          # retry without the thinking setting only for odd errors
+                    break
+    raise AIError(why(last), last)
 
 
 def _to_english(key, model, question):
@@ -75,7 +116,10 @@ def _to_english(key, model, question):
     try:
         return _generate(key, model, "Translate the farmer's question to simple English. Reply with the translation only.",
                          question, temperature=0, max_tokens=120)
-    except Exception:
+    except AIError as e:
+        LAST.update(reason=e.reason, detail=e.detail)
+        if e.reason == "key_invalid":
+            raise
         return None
 
 
@@ -123,28 +167,37 @@ def make_safe(answer, question, lang):
 
 # ---------------- main entry ----------------
 def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, history=()):
-    """Returns dict: text, lang, sources (list of {n, title, kind}), mode ('ai' | 'facts' | 'none')."""
+    """Returns dict: text, lang, sources (list of {n, title, kind}), mode ('ai' | 'facts' | 'none'),
+    ai_reason (why AI writing was off, or None) and matches (top search results, for ?debug=1).
+    disease_cls: ONLY when the farmer asked about the leaf they just checked ("Ask about this disease")."""
     question = " ".join(str(question).split())[:500]
     lang = detect_lang(question, ui_lang)
     if mentions_banned(question):          # asking about a banned pesticide: say so straight away
         return {"text": t("kb_banned", lang, kcc=KCC_NO), "lang": lang, "sources": [], "mode": "none"}
     extra = []
+    reason = None if key else "key_missing"
     if key and lang != "en":
-        en = _to_english(key, model, question)
+        try:
+            en = _to_english(key, model, question)
+        except AIError as e:
+            en, reason = None, e.reason
         if en:
             extra.append(en)
     if disease_cls:      # "Ask about this disease": search with the disease name too
         extra.append(kisan_kb.documents_by_id().get(f"disease:{disease_cls}", {}).get("title", ""))
     docs = kisan_kb.search(question, k=6, crop_hint=disease_cls, extra_queries=[q for q in extra if q])
-    good = [d for d in docs if d["score"] >= MIN_SCORE]
+    matches = [{"title": d["title"], "score": round(d["score"], 3), "kind": d["kind"], "backend": d["backend"]}
+               for d in docs[:5]]
+    good = [d for d in docs if d["relevant"]]
     if disease_cls:
         own = kisan_kb.documents_by_id().get(f"disease:{disease_cls}")
         if own and own["id"] not in {d["id"] for d in good}:
             good.insert(0, dict(own, score=1.0))
     if not good:
-        return {"text": t("kb_not_found", lang, kcc=KCC_NO), "lang": lang, "sources": [], "mode": "none"}
+        return {"text": t("kb_not_found", lang, kcc=KCC_NO), "lang": lang, "sources": [], "mode": "none",
+                "ai_reason": reason, "matches": matches}
 
-    if key:
+    if key and reason != "key_invalid":
         past = "\n".join(f"{'Farmer' if r == 'user' else 'Kisan Mitra'}: {m[:300]}" for r, m in list(history)[-4:])
         disease_note = (f"The farmer just photographed a leaf and the app found: {kisan_kb.documents_by_id()[f'disease:{disease_cls}']['title']}.\n"
                         if disease_cls and f"disease:{disease_cls}" in kisan_kb.documents_by_id() else "")
@@ -158,9 +211,10 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
             text, blocked = make_safe(text, question, lang)
             used = cited or list(range(1, len(good) + 1))
             sources = [] if blocked else [{"n": n, "title": good[n - 1]["title"], "kind": good[n - 1]["kind"]} for n in used]
-            return {"text": text, "lang": lang, "sources": sources, "mode": "ai"}
-        except Exception:
-            pass   # no internet / quota: fall back to showing the facts
+            return {"text": text, "lang": lang, "sources": sources, "mode": "ai", "ai_reason": None, "matches": matches}
+        except Exception as e:   # wrong key / quota / no internet: fall back to showing the facts
+            reason = why(e)
+            LAST.update(reason=reason, detail=getattr(e, "detail", None) or str(e)[:400])
 
     # No AI available: show the closest facts we found (our own disease / crop notes first)
     top = good[0]["score"]                  # our own notes first, but only if they match about as well
@@ -172,6 +226,7 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
         else:
             parts.append(f"**{d['title']}** — {d['text'][:420]}")
     text, blocked = make_safe("\n\n".join(parts), question, lang)
-    text = t("kb_no_ai", lang) + "\n\n" + text
+    why_text = t("ai_why_" + (reason or "other"), lang)
+    text = "_" + why_text + "_\n\n" + t("kb_no_ai", lang) + "\n\n" + text
     sources = [] if blocked else [{"n": i, "title": d["title"], "kind": d["kind"]} for i, d in enumerate(best, 1)]
-    return {"text": text, "lang": lang, "sources": sources, "mode": "facts"}
+    return {"text": text, "lang": lang, "sources": sources, "mode": "facts", "ai_reason": reason, "matches": matches}

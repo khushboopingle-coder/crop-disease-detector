@@ -129,7 +129,15 @@
       "map_link": "Open in Google Maps",
       "buy_kcc": "Need help? Kisan Call Centre: {kcc} (free)",
       "buy_note": "Map data: OpenStreetMap (may be incomplete). Please call before you go.",
-      "buy_err": "The map service is busy right now. Please try again in a minute, or use the links below."
+      "buy_err": "The map service is busy right now. Please try again in a minute, or use the links below.",
+      "ai_why_key_missing": "(Reason: the Gemini API key was not found in the app's secrets.)",
+      "ai_why_key_invalid": "(Reason: the Gemini API key is not valid. Please check it.)",
+      "ai_why_quota": "(Reason: the free Gemini limit is used up for now. Please try again later.)",
+      "ai_why_model": "(Reason: the Gemini model name was not found.)",
+      "ai_why_network": "(Reason: could not reach Gemini — internet problem.)",
+      "ai_why_package": "(Reason: the google-genai package is not installed.)",
+      "ai_why_empty": "(Reason: Gemini sent an empty answer.)",
+      "ai_why_other": "(Reason: Gemini gave an unexpected error.)"
     },
     "crops": {
       "Apple": "Apple",
@@ -323,7 +331,15 @@
       "map_link": "Google Maps में खोलें",
       "buy_kcc": "मदद चाहिए? किसान कॉल सेंटर: {kcc} (निःशुल्क)",
       "buy_note": "नक्शा डेटा: OpenStreetMap (अधूरा हो सकता है)। जाने से पहले फोन कर लें।",
-      "buy_err": "नक्शा सेवा अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें, या नीचे दिए लिंक देखें।"
+      "buy_err": "नक्शा सेवा अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें, या नीचे दिए लिंक देखें।",
+      "ai_why_key_missing": "(कारण: ऐप की secrets में Gemini API key नहीं मिली।)",
+      "ai_why_key_invalid": "(कारण: Gemini API key सही नहीं है। कृपया जाँच करें।)",
+      "ai_why_quota": "(कारण: Gemini की मुफ्त सीमा अभी खत्म हो गई है। थोड़ी देर बाद फिर कोशिश करें।)",
+      "ai_why_model": "(कारण: Gemini मॉडल का नाम नहीं मिला।)",
+      "ai_why_network": "(कारण: Gemini तक नहीं पहुँच सके — इंटरनेट की समस्या।)",
+      "ai_why_package": "(कारण: google-genai पैकेज इंस्टॉल नहीं है।)",
+      "ai_why_empty": "(कारण: Gemini ने खाली जवाब भेजा।)",
+      "ai_why_other": "(कारण: Gemini में अनपेक्षित गड़बड़ी हुई।)"
     },
     "crops": {
       "Apple": "सेब",
@@ -517,7 +533,15 @@
       "map_link": "Google Maps मध्ये उघडा",
       "buy_kcc": "मदत हवी आहे? किसान कॉल सेंटर: {kcc} (मोफत)",
       "buy_note": "नकाशा माहिती: OpenStreetMap (अपूर्ण असू शकते). जाण्यापूर्वी फोन करा.",
-      "buy_err": "नकाशा सेवा सध्या व्यस्त आहे. एका मिनिटाने पुन्हा प्रयत्न करा, किंवा खालील लिंक वापरा."
+      "buy_err": "नकाशा सेवा सध्या व्यस्त आहे. एका मिनिटाने पुन्हा प्रयत्न करा, किंवा खालील लिंक वापरा.",
+      "ai_why_key_missing": "(कारण: ॲपच्या secrets मध्ये Gemini API key सापडली नाही.)",
+      "ai_why_key_invalid": "(कारण: Gemini API key बरोबर नाही. कृपया तपासा.)",
+      "ai_why_quota": "(कारण: Gemini ची मोफत मर्यादा सध्या संपली आहे. थोड्या वेळाने पुन्हा प्रयत्न करा.)",
+      "ai_why_model": "(कारण: Gemini मॉडेलचे नाव सापडले नाही.)",
+      "ai_why_network": "(कारण: Gemini पर्यंत पोहोचता आले नाही — इंटरनेटची अडचण.)",
+      "ai_why_package": "(कारण: google-genai पॅकेज इन्स्टॉल नाही.)",
+      "ai_why_empty": "(कारण: Gemini ने रिकामे उत्तर पाठवले.)",
+      "ai_why_other": "(कारण: Gemini मध्ये अनपेक्षित अडचण आली.)"
     },
     "crops": {
       "Apple": "सफरचंद",

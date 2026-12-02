@@ -115,3 +115,7 @@ Questions for the reviewer:
 - mr → treatments → Tomato___Bacterial_spot / Pepper bell: "तुषार सिंचन टाळा" — check it says "avoid overhead (sprinkler) watering".
 - hi / mr → ui → brand: the app name is "कृषि गार्ड" (Hindi) and "कृषी गार्ड" (Marathi), as you asked.
 - The farmer's name stays exactly as typed (it is not converted to Devanagari).
+
+## 4. New lines (Ask page: why AI writing is off)
+
+- hi / mr → ui → ai_why_key_missing, ai_why_key_invalid, ai_why_quota, ai_why_model, ai_why_network, ai_why_package, ai_why_empty, ai_why_other: short "(Reason: …)" lines shown above the facts when Gemini cannot write the answer. "API key", "secrets" and "google-genai" are kept in English on purpose (they are names you see in Streamlit).

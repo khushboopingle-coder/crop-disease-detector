@@ -6,9 +6,16 @@ in English, Hindi or Marathi finds documents with the same meaning, whatever the
 
 The embeddings are saved once in knowledge/index.npz (python build_index.py) and only
 loaded when the app starts. If the knowledge files change, the index is rebuilt automatically.
+
+That model needs about 1 GB of memory on top of the leaf AI, which is too much for Streamlit
+Cloud. So warm_up() picks: the local model on a big computer, Gemini embeddings on the cloud
+(saved in knowledge/index_gemini.npz), and keyword search (BM25) meanwhile / without a key.
 """
 import hashlib
 import json
+import math
+import re
+import time
 from functools import lru_cache
 from pathlib import Path
 
@@ -56,7 +63,7 @@ GLOSS = {
     "छिड़काव": "spray", "फवारणी": "spray", "फवार": "spray", "कीट": "pest insect", "कीड": "pest", "इल्ली": "caterpillar larva",
     "अळी": "caterpillar larva", "बीज": "seed", "बियाणे": "seed", "बुवाई": "sowing", "पेरणी": "sowing", "सिंचाई": "irrigation water",
     "पाणी": "water", "पानी": "water", "इलाज": "treatment", "उपचार": "treatment", "उपाय": "remedy treatment", "दवा": "medicine pesticide",
-    "औषध": "medicine pesticide", "पीला": "yellow", "पीली": "yellow", "पिवळ": "yellow", "लाल": "red", "सूख": "drying", "वाळ": "drying wilting",
+    "औषध": "medicine pesticide", "पीला": "yellow", "पीली": "yellow", "पिवळ": "yellow", "लाल": "red reddening", "लाल्या": "red leaf reddening", "सूख": "drying", "वाळ": "drying wilting",
     "मुरझा": "wilting", "मुड़": "curl", "मुरड": "curl", "गुंडाळ": "curl", "फूल": "flower", "फुल": "flower", "फल": "fruit", "फळ": "fruit", "गिर": "drop", "गळ": "drop", "मौसम": "season weather",
     "हंगाम": "season", "बुरशी": "fungus", "फफूंद": "fungus", "खरपतवार": "weed", "तण": "weed", "कब": "when", "केव्हा": "when",
     "कौन": "which", "कोणते": "which", "कैसे": "how", "कसे": "how", "कशी": "how", "क्या": "what", "काय": "what", "कहाँ": "where", "कुठे": "where",
@@ -134,13 +141,43 @@ def documents():
     return docs
 
 
-def _fingerprint(docs):
-    h = hashlib.sha1(MODEL_NAME.encode())
+def _fingerprint(docs, model_name=MODEL_NAME):
+    h = hashlib.sha1(model_name.encode())
     for d in docs:
         h.update(d["id"].encode()); h.update(d["text"].encode("utf-8"))
     return h.hexdigest()
 
 
+# =====================================================================
+# Three ways to search, picked automatically (see warm_up):
+#   "local"   : multilingual MiniLM on this computer (best, but needs ~1 GB extra memory)
+#   "gemini"  : Gemini embeddings through the API (tiny memory; needs GEMINI_API_KEY)
+#   "keyword" : simple keyword search (BM25) + farming glossary; always works, used meanwhile
+# =====================================================================
+GEMINI_EMBED_MODELS = ("text-embedding-004", "gemini-embedding-001")
+GEMINI_INDEX = KB / "index_gemini.npz"
+STATE = {"backend": "keyword", "status": "starting", "error": None, "progress": "", "memory_mb": None,
+         "embed_model": None}
+_KEY = {"key": None}
+
+
+def memory_limit_mb():
+    """Memory this app may use (container limit on Streamlit Cloud, else the computer's RAM)."""
+    for f in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
+        try:
+            v = open(f).read().strip()
+            if v.isdigit() and int(v) < 1 << 50:
+                return int(v) // 1_000_000
+        except Exception:
+            pass
+    try:
+        import psutil
+        return psutil.virtual_memory().total // 1_000_000
+    except Exception:
+        return None
+
+
+# ---------- local multilingual model ----------
 @lru_cache(maxsize=1)
 def model():
     from sentence_transformers import SentenceTransformer
@@ -161,50 +198,183 @@ def build_index(show=True):
     return len(docs)
 
 
-@lru_cache(maxsize=1)
-def _index():
+_VEC = {}
+
+
+def _load_local():
     docs = documents()
     if not INDEX.exists() or str(np.load(INDEX)["fp"]) != _fingerprint(docs):
         build_index(show=False)            # knowledge changed: rebuild once
-    z = np.load(INDEX)
-    return z["vecs"].astype(np.float32), docs
+    _VEC["local"] = np.load(INDEX)["vecs"].astype(np.float32)
+    embed(["warm up"])
 
 
-def warm_up():
-    """Load the model and index (slow the first time); call in a background thread."""
-    _index(); embed(["warm up"])
+# ---------- Gemini embeddings ----------
+def _gemini_embed(texts, task, key, model_name):
+    from google import genai
+    from google.genai import types
+    client = genai.Client(api_key=key)
+    out = []
+    for i in range(0, len(texts), 100):                       # up to 100 texts per request
+        batch = [t[:2000] for t in texts[i:i + 100]]
+        for attempt in range(6):
+            try:
+                r = client.models.embed_content(model=model_name, contents=batch,
+                                                config=types.EmbedContentConfig(task_type=task))
+                out += [e.values for e in r.embeddings]
+                break
+            except Exception as e:
+                msg = str(e)
+                if ("429" in msg or "RESOURCE_EXHAUSTED" in msg) and attempt < 5:
+                    time.sleep(15 * (attempt + 1))              # free tier: wait and try again
+                    continue
+                raise
+        if len(texts) > 100:
+            STATE["progress"] = f"{min(i + 100, len(texts))}/{len(texts)}"
+    v = np.array(out, dtype=np.float32)
+    return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+
+
+def build_gemini_index(key):
+    """Embeds every document with Gemini once and saves knowledge/index_gemini.npz (a few minutes)."""
+    docs = documents()
+    last = None
+    for m in GEMINI_EMBED_MODELS:
+        try:
+            _gemini_embed(["test"], "RETRIEVAL_QUERY", key, m)
+        except Exception as e:
+            last = e
+            continue
+        vecs = _gemini_embed([d["text"] for d in docs], "RETRIEVAL_DOCUMENT", key, m)
+        np.savez_compressed(GEMINI_INDEX, vecs=vecs.astype(np.float16), ids=np.array([d["id"] for d in docs]),
+                            fp=np.array(_fingerprint(docs, m)), model=np.array(m))
+        return m
+    raise RuntimeError(f"Gemini embeddings not available: {last}")
+
+
+def _load_gemini(key):
+    docs = documents()
+    ok = False
+    if GEMINI_INDEX.exists():
+        z = np.load(GEMINI_INDEX)
+        ok = str(z["fp"]) == _fingerprint(docs, str(z["model"]))
+    if not ok:
+        STATE["status"] = "building Gemini index (keyword search meanwhile)"
+        build_gemini_index(key)
+    z = np.load(GEMINI_INDEX)
+    _VEC["gemini"] = z["vecs"].astype(np.float32)
+    STATE["embed_model"] = str(z["model"])
+
+
+# ---------- keyword search (BM25) ----------
+_TOK = re.compile(r"[a-z0-9]+|[ऀ-ॿ]+")
+STOP = set("the a an of for to in on and or is are was what how which my i me can do does with about asked asking "
+           "farmer kcc answer crop query information".split())
+
+
+def _tokens(text):
+    return [w for w in _TOK.findall(text.lower()) if w not in STOP and len(w) > 1]
+
+
+@lru_cache(maxsize=1)
+def _bm25():
+    docs = documents()
+    toks = [_tokens(d["title"] + " " + d["text"]) for d in docs]
+    df = {}
+    for ts in toks:
+        for w in set(ts):
+            df[w] = df.get(w, 0) + 1
+    n = len(docs)
+    idf = {w: math.log(1 + (n - c + 0.5) / (c + 0.5)) for w, c in df.items()}
+    tf = [{} for _ in toks]
+    for i, ts in enumerate(toks):
+        for w in ts:
+            tf[i][w] = tf[i].get(w, 0) + 1
+    lens = np.array([len(ts) for ts in toks], dtype=np.float32)
+    return tf, idf, lens, float(lens.mean())
+
+
+def _keyword_scores(queries):
+    tf, idf, lens, avg = _bm25()
+    words = []
+    for q in queries:
+        words += _tokens(q)
+    words = list(dict.fromkeys(words))
+    s = np.zeros(len(tf), dtype=np.float32)
+    k1, b = 1.4, 0.75
+    for i, d in enumerate(tf):
+        sc = 0.0
+        for w in words:
+            f = d.get(w)
+            if f:
+                sc += idf.get(w, 0) * f * (k1 + 1) / (f + k1 * (1 - b + b * lens[i] / avg))
+        s[i] = sc
+    # turn into a 0-1 scale (smooth, so strong matches still differ from each other)
+    return s / (s + 8.0)
+
+
+# ---------- choose and load ----------
+def warm_up(key=None, prefer=None):
+    """Picks the search method and loads it (slow parts run in the app's background thread)."""
+    _KEY["key"] = key
+    _bm25()
+    STATE["memory_mb"] = memory_limit_mb()
+    prefer = (prefer or "auto").lower()
+    want_local = prefer == "local" or (prefer == "auto" and (STATE["memory_mb"] or 0) >= 3000)
+    try:
+        if want_local:
+            STATE["status"] = "loading local multilingual model"
+            _load_local()
+            STATE["backend"], STATE["status"] = "local", "ready"
+            return
+        if key and prefer in ("auto", "gemini"):
+            _load_gemini(key)
+            STATE["backend"], STATE["status"] = "gemini", "ready"
+            return
+        STATE["status"] = "ready (keyword search: " + ("no API key" if not key else "chosen") + ")"
+    except Exception as e:
+        STATE["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+        STATE["backend"], STATE["status"] = "keyword", "ready (keyword search after an error)"
+
+
+MIN_SCORE = {"local": 0.38, "gemini": 0.55, "keyword": 0.18}
 
 
 def search(question, k=6, crop_hint=None, extra_queries=()):
-    """Top-k documents for the question, best first, each with a 0-1 'score'.
+    """Top-k documents for the question, best first, each with a 0-1 'score' and 'relevant'.
+    crop_hint: a disease class to prefer (ONLY when the farmer asked about the checked leaf).
     extra_queries: e.g. an English translation of a Hindi/Marathi question (better matches)."""
-    vecs, docs = _index()
+    docs = documents()
     g = gloss(question)
     extra_queries = [q for q in (*extra_queries, g) if q]
-    qs = embed([question, *extra_queries])
-    scores = (vecs @ qs.T).max(axis=1)
+    backend = STATE["backend"]
+    try:
+        if backend == "local":
+            qs = embed([question, *extra_queries])
+            scores = (_VEC["local"] @ qs.T).max(axis=1)
+        elif backend == "gemini":
+            qs = _gemini_embed([question, *extra_queries], "RETRIEVAL_QUERY", _KEY["key"], STATE["embed_model"])
+            scores = (_VEC["gemini"] @ qs.T).max(axis=1)
+        else:
+            scores = _keyword_scores([question, *extra_queries])
+    except Exception as e:                   # e.g. Gemini quota: keyword search for this question
+        STATE["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+        backend = "keyword"
+        scores = _keyword_scores([question, *extra_queries])
+    scores = scores.astype(np.float32)
     crop = crop_of(" ".join([question, *extra_queries]))
-    if crop:                                 # the question names a crop: prefer documents about it
-        scores = scores + np.array([0.12 if d.get("crop") == crop else 0.0 for d in docs], dtype=np.float32)
-    if crop_hint:                            # the farmer just checked this disease: lift its document
-        for i, d in enumerate(docs):
-            if d.get("cls") == crop_hint:
-                scores[i] += 0.25
-    top = np.argsort(-scores)[: k * 12]
-    out, seen_kcc = [], 0
-    for i in top:
-        d = dict(docs[i], score=float(scores[i]))
-        if d["kind"] == "kcc":
-            if seen_kcc >= k - 2:              # keep room for our own disease / guide documents
-                continue
-            seen_kcc += 1
-        out.append(d)
-        if len(out) == k:
-            break
-    if len(out) < k:                           # not enough of our own documents: fill up with KCC answers
-        have = {d["id"] for d in out}
-        out += [dict(docs[i], score=float(scores[i])) for i in top if docs[i]["id"] not in have][: k - len(out)]
-        out.sort(key=lambda d: -d["score"])
+    if crop:                                 # the question names a crop: prefer documents about it,
+        scores = scores + np.array([0.12 if d.get("crop") == crop else (-0.08 if d.get("crop") else 0.0)
+                                    for d in docs], dtype=np.float32)   # and push other crops down
+    if crop_hint:
+        scores = scores + np.array([0.25 if d.get("cls") == crop_hint else 0.0 for d in docs], dtype=np.float32)
+    order = np.argsort(-scores)
+    kcc = [i for i in order[: k * 20] if docs[i]["kind"] == "kcc"][: k - 2]
+    own = [i for i in order if docs[i]["kind"] != "kcc"][: k - len(kcc)]   # always keep our own guides in
+    out = sorted((dict(docs[i], score=float(scores[i])) for i in kcc + own), key=lambda d: -d["score"])
+    for d in out:
+        d["relevant"] = d["score"] >= MIN_SCORE[backend]
+        d["backend"] = backend
     return out
 
 
