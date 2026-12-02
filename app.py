@@ -201,11 +201,14 @@ b.onclick = () => {{ const v = voice(); if (!v) return; s.cancel(); const u = ne
 
 # ---------------- the 3D farm (always first, so it never reloads) ----------------
 farm_scene(ui=i18n.ui_table(), langs=LANGS, lang=lang, chosen=ss.lang_chosen,
-           page=ss.page, name=ss.name, key="farm", default=None)
+           page=ss.page, name=ss.name, ack=ss.last_event, key="farm", default=None)
 
 if ss.page != "work":
     # Login and Home live entirely inside the farm. Nothing else to draw.
-    st.markdown('<style>[data-testid="stMain"]{overflow:hidden!important;pointer-events:none}</style>', unsafe_allow_html=True)
+    # stMain lets clicks fall through to the farm, but the farm frame sits inside stMain,
+    # so it must switch mouse/keyboard input back on for itself.
+    st.markdown('<style>[data-testid="stMain"]{overflow:hidden!important;pointer-events:none}'
+                'iframe[title*="farm_scene"]{pointer-events:auto!important}</style>', unsafe_allow_html=True)
     st.stop()
 
 # =====================================================================

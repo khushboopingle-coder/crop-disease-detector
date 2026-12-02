@@ -645,7 +645,8 @@ const tx = (k, l) => (UI && ((UI[l] && UI[l][k]) || (UI.en && UI.en[k]))) || nul
 
 // --- talking to Streamlit (the official component message format) ---
 const toST = (type, data) => window.parent.postMessage(Object.assign({isStreamlitMessage: true, type}, data || {}), '*');
-function report(){ toST('streamlit:setComponentValue', {dataType: 'json', value: {lang, chosen, page: mode, name: farmerName, n: Date.now() + '-' + (++seq)}}); }
+let sentN = null;   // id of the last change we sent to Streamlit
+function report(){ sentN = Date.now() + '-' + (++seq); toST('streamlit:setComponentValue', {dataType: 'json', value: {lang, chosen, page: mode, name: farmerName, n: sentN}}); }
 addEventListener('message', e => { if (e.data && e.data.type === 'streamlit:render') onArgs(e.data.args || {}); });
 
 // --- one text element -> its words in language l ---
@@ -694,18 +695,13 @@ function applyLang(l, animate){
   let i = 0;
   for (const el of all) {
     const visible = el.getClientRects().length > 0 && !el.closest('[hidden]') && el.tagName !== 'CANVAS';
-    if (el.classList.contains('cyc')) {
-      if (!animate || reduce || document.hidden) showLayer(el, l); else { const d = i++*40; setTimeout(() => showLayer(el, l), d); }
-      continue;
-    }
-    if (!animate || reduce || !visible || !el.animate || document.hidden) { setText(el, l); continue; }   // hidden tab: animations are paused, so switch at once
-    const d = i++*40;
+    // the words always change at once; the staggered fade below is only decoration
+    if (el.classList.contains('cyc')) { showLayer(el, l); continue; }
+    setText(el, l);
+    if (!animate || reduce || !visible || !el.animate || document.hidden) continue;
     el.getAnimations().forEach(a => a.cancel());
-    el.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-4px)'}], {duration: 150, delay: d, easing: 'ease-in', fill: 'forwards'})
-      .finished.then(a => {
-        setText(el, l); a.cancel();
-        el.animate([{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 260, easing: 'cubic-bezier(.22,.61,.36,1)'});
-      }).catch(() => {});
+    el.animate([{opacity: .25, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}],
+               {duration: 300, delay: i++*40, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'backwards'});
   }
   updatePills(); updateSay();
   setTimeout(placeHint, 50*i + 500);   // new words can be wider: re-check the hint after the wave
@@ -774,6 +770,8 @@ function onArgs(a){
     toST('streamlit:setFrameHeight', {height: 0});
     return;
   }
+  // Streamlit has not caught up with our latest tap yet: this reply is older than what the farm shows, so keep ours.
+  if (sentN && a.ack !== sentN) { lastArgs = a; return; }
   if (a.name !== lastArgs.name && a.name !== farmerName) { farmerName = a.name || ''; setText(document.getElementById('hi'), lang); }
   if (a.lang !== lastArgs.lang && a.lang !== lang) pickLang(a.lang, false);
   else if (a.chosen && !chosen) { chosen = true; stopCycle(); updatePills(); }
