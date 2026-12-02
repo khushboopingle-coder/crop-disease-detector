@@ -79,7 +79,7 @@ h1:lang(hi),h1:lang(mr),h2 :lang(hi),h2 :lang(mr),h1 :lang(hi),h1 :lang(mr){line
 .ttl{display:flex;align-items:flex-start;gap:8px}.ttl>.cyc,.ttl>h1,.ttl>h2{flex:1}
 .hero .ttl{justify-content:center}.hero .ttl>h1{flex:0 1 auto}
 .say{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:light-dark(#fff7e8,#3a2c1e);font-size:18px;cursor:pointer;display:grid;place-items:center;margin-top:2px}
-.say.off{visibility:hidden}.say:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.say.off{visibility:hidden}.say.busy{opacity:.55;cursor:progress;animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{transform:scale(.92)}}.say:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 /* language pills with a sliding green indicator */
 .seg{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:light-dark(#f3e6d2,#2a2017);border:1px solid var(--line);border-radius:999px;padding:4px}
 .seg .ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:999px;background:var(--green);box-shadow:0 4px 12px rgba(47,143,58,.35);transform:translateX(calc(var(--i,0)*100%));transition:transform .35s cubic-bezier(.22,.61,.36,1),opacity .3s;opacity:0}
@@ -658,7 +658,7 @@ const tx = (k, l) => (UI && ((UI[l] && UI[l][k]) || (UI.en && UI.en[k]))) || nul
 // --- talking to Streamlit (the official component message format) ---
 const toST = (type, data) => window.parent.postMessage(Object.assign({isStreamlitMessage: true, type}, data || {}), '*');
 let sentN = null;   // id of the last change we sent to Streamlit
-function report(){ sentN = Date.now() + '-' + (++seq); toST('streamlit:setComponentValue', {dataType: 'json', value: {lang, chosen, page: mode, name: farmerName, n: sentN}}); }
+function report(extra){ sentN = Date.now() + '-' + (++seq); toST('streamlit:setComponentValue', {dataType: 'json', value: Object.assign({lang, chosen, page: mode, name: farmerName, n: sentN}, extra || {})}); }
 addEventListener('message', e => { if (e.data && e.data.type === 'streamlit:render') onArgs(e.data.args || {}); });
 
 // --- one text element -> its words in language l ---
@@ -768,13 +768,20 @@ function voiceFor(l){
   return vs.find(v => v.lang.replace('_', '-').toLowerCase() === want) || vs.find(v => v.lang.toLowerCase().startsWith(l)) || null;
 }
 const sayLang = () => (mode === 'login' && !chosen) ? cycLang : lang;
-function updateSay(){ const ok = !!voiceFor(sayLang()); document.querySelectorAll('.say').forEach(b => b.classList.toggle('off', !ok)); }
+// the 🔊 button always shows: browser voice if there is one, otherwise an MP3 made by the server
+function updateSay(){ document.querySelectorAll('.say').forEach(b => b.classList.remove('off')); }
+let sayPending = null, sayAudio = null;
 if (synth) synth.addEventListener ? synth.addEventListener('voiceschanged', updateSay) : (synth.onvoiceschanged = updateSay);
 document.querySelectorAll('.say').forEach(b => b.addEventListener('click', () => {
-  const l = sayLang(), v = voiceFor(l); if (!v) return;
+  const l = sayLang(), v = voiceFor(l);
+  if (synth) synth.cancel(); if (sayAudio) { sayAudio.pause(); sayAudio = null; }
+  if (!v) {   // no browser voice (often Marathi): ask Streamlit for an MP3
+    if (!INFO || window.parent === window) return;
+    b.classList.add('busy'); report({say: b.dataset.say, sayLang: l}); sayPending = sentN; return;
+  }
   const box = b.closest('.card,.hero');
   const words = b.dataset.say === 'login' ? [tx('login_title', l), tx('login_sub', l)] : [box.querySelector('h1').textContent, box.querySelector('p').textContent];
-  synth.cancel(); const u = new SpeechSynthesisUtterance(words.join('. ')); u.lang = INFO[l].speech; u.voice = v; synth.speak(u);
+  const u = new SpeechSynthesisUtterance(words.join('. ')); u.lang = INFO[l].speech; u.voice = v; synth.speak(u);
 }));
 
 // --- Streamlit sends: ui texts, language info, lang, chosen, page, name ---
@@ -790,6 +797,10 @@ function onArgs(a){
     if (document.fonts) document.fonts.ready.then(placeHint);
     toST('streamlit:setFrameHeight', {height: 0});
     return;
+  }
+  if (a.audio && sayPending && a.audio.n === sayPending) {   // the server's MP3 for the 🔊 tap
+    sayPending = null; document.querySelectorAll('.say.busy').forEach(b => b.classList.remove('busy'));
+    if (a.audio.b64) { sayAudio = new Audio('data:audio/mpeg;base64,' + a.audio.b64); sayAudio.play().catch(() => {}); }
   }
   // Streamlit has not caught up with our latest tap yet: this reply is older than what the farm shows, so keep ours.
   if (sentN && a.ack !== sentN) { lastArgs = a; return; }

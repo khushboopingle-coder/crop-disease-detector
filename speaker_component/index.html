@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600&family=Noto+Sans+Devanagari:wght@600&display=swap" rel="stylesheet">
+<style>
+/* 🔊 button: reads the text aloud only when tapped.
+   Uses the phone/browser voice if there is one for the language; otherwise asks the
+   Krushi Guard server for an MP3 (edge-tts / gTTS) and plays that. */
+html,body{margin:0;background:transparent;overflow:hidden}
+button{font:600 15px Poppins,"Noto Sans Devanagari",sans-serif;line-height:1.6;border:1px solid rgba(255,230,190,.28);
+  background:rgba(32,24,16,.62);color:#f7efe2;border-radius:999px;height:44px;padding:0 18px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:8px;white-space:nowrap;backdrop-filter:blur(8px)}
+button:lang(hi),button:lang(mr){font-family:"Noto Sans Devanagari",Poppins,sans-serif}
+button:hover{background:rgba(32,24,16,.78)}
+button:focus-visible{outline:3px solid #f2b544;outline-offset:2px}
+button.busy{opacity:.7;cursor:progress}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:none;animation:spin .8s linear infinite}
+button.busy .dot{display:inline-block}button.busy .ico{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+</style>
+</head>
+<body>
+<button id="b" type="button"><span class="ico" aria-hidden="true">🔊</span><span class="dot" aria-hidden="true"></span><span id="t">Read aloud</span></button>
+<script>
+const toST = (type, data) => window.parent.postMessage(Object.assign({isStreamlitMessage: true, type}, data), '*');
+const b = document.getElementById('b'), synth = window.speechSynthesis;
+let A = {}, pending = null, played = null, audio = null;
+const voice = () => {
+  if (!synth || !A.speech) return null;
+  const want = A.speech.toLowerCase(), vs = synth.getVoices();
+  return vs.find(v => v.lang.replace('_', '-').toLowerCase() === want) || vs.find(v => v.lang.toLowerCase().startsWith(A.lang)) || null;
+};
+const stop = () => { if (synth) synth.cancel(); if (audio) { audio.pause(); audio = null; } };
+b.addEventListener('click', () => {
+  stop();
+  const v = voice();
+  if (v) { const u = new SpeechSynthesisUtterance(A.text); u.lang = A.speech; u.voice = v; synth.speak(u); return; }
+  // no browser voice for this language: ask the server for an MP3
+  pending = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+  b.classList.add('busy');
+  toST('streamlit:setComponentValue', {dataType: 'json', value: {n: pending}});
+});
+function play(b64){ audio = new Audio('data:audio/mpeg;base64,' + b64); audio.play().catch(() => {}); }
+window.addEventListener('message', e => {
+  if (!e.data || e.data.type !== 'streamlit:render') return;
+  A = e.data.args || {};
+  document.documentElement.lang = A.lang || 'en'; b.lang = A.lang || 'en';
+  document.getElementById('t').textContent = A.label || 'Read aloud';
+  b.setAttribute('aria-label', A.label || 'Read aloud');
+  const au = A.audio;
+  if (au && au.n === pending && played !== au.n) {
+    played = au.n; pending = null; b.classList.remove('busy');
+    if (au.b64) play(au.b64); else b.title = A.fail || '';
+  }
+  toST('streamlit:setFrameHeight', {height: 50});
+});
+toST('streamlit:componentReady', {apiVersion: 1});
+</script>
+</body>
+</html>

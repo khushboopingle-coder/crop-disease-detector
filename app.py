@@ -5,6 +5,7 @@ import base64
 from pathlib import Path
 
 import i18n
+import tts
 from i18n import t
 
 st.set_page_config(page_title="Krushi Guard", page_icon="🌿", layout="wide")
@@ -16,6 +17,8 @@ PAGES = ("login", "home", "work")
 # The 3D growing farm (farm_component/index.html). It is a small web page inside the app.
 # Streamlit sends it the texts + chosen language; it sends back what the farmer clicked.
 farm_scene = components.declare_component("farm_scene", path=str(HERE / "farm_component"))
+# Small 🔊 button (speaker_component/index.html): browser voice if there is one, else an MP3 from the server.
+speaker = components.declare_component("speaker", path=str(HERE / "speaker_component"))
 
 # ---------------- remember the farmer's choices for every page ----------------
 ss = st.session_state
@@ -35,6 +38,16 @@ if isinstance(ev, dict) and ev.get("n") != ss.last_event:
     if ev.get("page") in PAGES:
         ss.page = ev["page"]
     ss.name = str(ev.get("name") or "")[:60]
+    # 🔊 tapped on the login/home card and the browser has no voice for this language:
+    # make the MP3 here (cached) and send it back to the farm to play.
+    say_lang = ev.get("sayLang")
+    if ev.get("say") in ("login", "home") and say_lang in LANGS:
+        if ev["say"] == "login":
+            words = f'{t("login_title", say_lang)}. {t("login_sub", say_lang)}'
+        else:
+            title = t("home_title_named", say_lang, name=ss.name) if ss.name else t("home_title", say_lang)
+            words = f'{title}. {t("home_sub", say_lang)}'
+        ss.farm_audio = {"n": ev["n"], "b64": tts.mp3_b64(words, say_lang)}
 
 lang = ss.lang
 DEV = lang in ("hi", "mr")   # Devanagari script
@@ -182,26 +195,20 @@ def pbar(pct, h=8):
     )
 
 
-def speak_button(text, i=0):
-    """Small 🔊 button. Reads `text` aloud only when tapped. Hidden if the phone has no voice for this language."""
-    info = LANGS[lang]
-    components.html(f"""
-<button id="b" hidden aria-label="{t('speak', lang)}" style="font:600 15px 'Noto Sans Devanagari',Poppins,sans-serif;
- border:1px solid rgba(60,120,80,.45);background:rgba(255,250,240,.95);color:#1a3a28;border-radius:999px;
- min-height:42px;padding:6px 16px;cursor:pointer">🔊 {t('speak', lang)}</button>
-<script>
-const s = window.speechSynthesis, want = {json.dumps(info['speech'].lower())}, code = {json.dumps(lang)}, text = {json.dumps(text)};
-const b = document.getElementById('b');
-const voice = () => s ? s.getVoices().find(v => v.lang.replace('_','-').toLowerCase() === want) || s.getVoices().find(v => v.lang.toLowerCase().startsWith(code)) : null;
-const check = () => {{ b.hidden = !voice(); }};
-if (s) {{ check(); s.addEventListener('voiceschanged', check); }}
-b.onclick = () => {{ const v = voice(); if (!v) return; s.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = {json.dumps(info['speech'])}; u.voice = v; s.speak(u); }};
-</script>""", height=50)
+def speak_button(text, key="speak"):
+    """🔊 button that reads `text` aloud, only when tapped. Always shown, in every language."""
+    req = ss.get(key)          # set by the button when the browser had no voice: {"n": request id}
+    audio = None
+    if isinstance(req, dict) and req.get("n"):
+        audio = {"n": req["n"], "b64": tts.mp3_b64(text, lang)}
+    speaker(text=text, lang=lang, speech=LANGS[lang]["speech"], label=t("speak", lang),
+            fail=t("speak_fail", lang), audio=audio, key=key, default=None)
 
 
 # ---------------- the 3D farm (always first, so it never reloads) ----------------
 farm_scene(ui=i18n.ui_table(), langs=LANGS, lang=lang, chosen=ss.lang_chosen,
-           page=ss.page, name=ss.name, ack=ss.last_event, key="farm", default=None)
+           page=ss.page, name=ss.name, ack=ss.last_event, audio=ss.get("farm_audio"),
+           key="farm", default=None)
 
 if ss.page != "work":
     # Login and Home live entirely inside the farm. Nothing else to draw.
@@ -418,7 +425,7 @@ else:
 
         st.markdown(fx(html, 3), unsafe_allow_html=True)
         title_words = f"{translated_crop}, {t('healthy_title', lang)}" if healthy else f"{translated_disease}, {translated_crop}"
-        speak_button(f"{title_words}. {t('conf_lbl', lang)[2:]}: {conf:.0f}%. {advice}")
+        speak_button(f"{title_words}. {t('conf_lbl', lang)[2:]}: {conf:.0f}%. {advice}", key="speak_result")
 
     # Grad-CAM section
     st.markdown('<hr class="divider">', unsafe_allow_html=True)

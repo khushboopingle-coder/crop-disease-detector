@@ -77,7 +77,8 @@
       "err_read_image": "Could not read this image. Please try another photo.",
       "scene_label": "3D farm that grows as you move your cursor",
       "back_home": "← Back to my farm",
-      "brand": "Krushi Guard"
+      "brand": "Krushi Guard",
+      "speak_fail": "Voice is not available right now. Please check the internet."
     },
     "crops": {
       "Apple": "Apple",
@@ -219,7 +220,8 @@
       "err_read_image": "यह फोटो पढ़ी नहीं जा सकी। कृपया दूसरी फोटो आज़माएँ।",
       "scene_label": "3D खेत जो कर्सर घुमाने पर बढ़ता है",
       "back_home": "← मेरे खेत पर वापस",
-      "brand": "कृषि गार्ड"
+      "brand": "कृषि गार्ड",
+      "speak_fail": "आवाज़ अभी उपलब्ध नहीं है। कृपया इंटरनेट जाँचें।"
     },
     "crops": {
       "Apple": "सेब",
@@ -361,7 +363,8 @@
       "err_read_image": "हा फोटो वाचता आला नाही. कृपया दुसरा फोटो वापरून पाहा.",
       "scene_label": "कर्सर फिरवल्यावर वाढणारे 3D शेत",
       "back_home": "← माझ्या शेतात परत",
-      "brand": "कृषी गार्ड"
+      "brand": "कृषी गार्ड",
+      "speak_fail": "आवाज सध्या उपलब्ध नाही. कृपया इंटरनेट तपासा."
     },
     "crops": {
       "Apple": "सफरचंद",

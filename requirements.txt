@@ -3,3 +3,5 @@ torch
 torchvision
 pillow
 opencv-python-headless
+edge-tts
+gTTS
