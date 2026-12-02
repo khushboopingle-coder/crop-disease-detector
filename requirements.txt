@@ -5,3 +5,4 @@ pillow
 opencv-python-headless
 edge-tts
 gTTS
+sentence-transformers
