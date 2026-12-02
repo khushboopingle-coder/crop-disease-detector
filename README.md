@@ -1,4 +1,4 @@
-# 🌿 CropGuard AI — Crop Disease Detector
+# 🌿 Krushi Guard — Crop Disease Detector
 
 <p align="center">
   <img src="https://img.shields.io/badge/Accuracy-99.57%25-brightgreen?style=for-the-badge&logo=checkmarx" />
@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://crop-disease-detector-ai.streamlit.app/">
-    <img src="https://img.shields.io/badge/🌿%20Try%20CropGuard%20AI%20Live-Click%20Here-brightgreen?style=for-the-badge" />
+    <img src="https://img.shields.io/badge/🌿%20Try%20Krushi%20Guard%20Live-Click%20Here-brightgreen?style=for-the-badge" />
   </a>
 </p>
 

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CropGuard Growing Farm</title>
+<title>Krushi Guard Growing Farm</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE: warm, hopeful, a farmer's morning; calm, not flashy.
@@ -101,6 +101,18 @@ body.embed #pWork{display:none}
   .seg button{font-size:16px}
   .tools{gap:6px}.pill{padding:8px 11px;font-size:13px;min-height:40px}
 }
+/* Fixed-size labels (logo, buttons, bottom pills): all 3 languages sit in the same grid cell and only
+   one is visible, so the pill/button is always as wide as the longest version and never jumps.
+   Same weight, same line height in every script: Poppins for English, Noto Sans Devanagari for Hindi/Marathi. */
+.fix{display:inline-grid;justify-items:center;align-items:center}
+.fix>span{grid-area:1/1;visibility:hidden;line-height:1.6;white-space:nowrap}
+.fix>span.on{visibility:visible}
+.fix>span:lang(en){font-family:Poppins,system-ui,sans-serif}
+.brand .fix{justify-items:start}
+.brand{height:44px;line-height:1.6}
+.btn,.pill{line-height:1.6}
+.btn:lang(hi),.btn:lang(mr),.pill:lang(hi),.pill:lang(mr){line-height:1.6}
+@media(max-width:600px){.brand{height:38px}}
 @media(prefers-reduced-motion:reduce){.cyc>span,.seg .ind,.card,.hero{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -110,7 +122,7 @@ body.embed #pWork{display:none}
 
 <div class="ui">
   <div class="top">
-    <div class="brand" lang="en"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2f8f3a"/><path d="M16 25V13" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M16 15c-5 0-7-3-7-7 5 0 7 3 7 7zM16 18c4.5 0 6.5-2.6 6.5-6.2-4.5 0-6.5 2.6-6.5 6.2z" fill="#c8f08f"/></svg>CropGuard AI</div>
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2f8f3a"/><path d="M16 25V13" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M16 15c-5 0-7-3-7-7 5 0 7 3 7 7zM16 18c4.5 0 6.5-2.6 6.5-6.2-4.5 0-6.5 2.6-6.5 6.2z" fill="#c8f08f"/></svg><span class="fix" data-i18n="brand">Krushi Guard</span></div>
     <div class="right">
       <div class="seg picked" id="topLang" role="radiogroup" aria-label="Language / भाषा"><span class="ind" aria-hidden="true"></span></div>
     </div>
@@ -124,15 +136,15 @@ body.embed #pWork{display:none}
       <input id="nm" autocomplete="name" placeholder="Ramesh Patil" data-i18n-ph="name_placeholder">
       <label id="langLbl" data-i18n="lang_label">Language</label>
       <div class="seg" id="loginLang" role="radiogroup" aria-labelledby="langLbl"><span class="ind" aria-hidden="true"></span></div>
-      <button class="btn" type="submit" data-i18n="enter_btn">Enter my farm</button>
+      <button class="btn" type="submit"><span class="fix" data-i18n="enter_btn">Enter my farm</span></button>
     </form>
 
     <div class="hero" id="pHome" hidden>
       <div class="ttl"><h1 id="hi" data-i18n="home_title">Healthy crops start here</h1><button class="say off" type="button" data-say="home" data-i18n-aria="speak" aria-label="Read aloud">🔊</button></div>
-      <p data-i18n="home_sub">Take a photo of a leaf. CropGuard finds the disease and tells you what to do.</p>
+      <p data-i18n="home_sub">Take a photo of a leaf. Krushi Guard finds the disease and tells you what to do.</p>
       <div class="row">
-        <button class="btn" data-go="work" data-i18n="check_btn">Check my crop</button>
-        <button class="btn alt" data-go="work" data-i18n="ask_btn">Ask a question</button>
+        <button class="btn" data-go="work"><span class="fix" data-i18n="check_btn">Check my crop</span></button>
+        <button class="btn alt" data-go="work"><span class="fix" data-i18n="ask_btn">Ask a question</span></button>
       </div>
     </div>
 
@@ -147,7 +159,7 @@ body.embed #pWork{display:none}
   </div>
 </div>
 
-<div class="tools" id="chip"><button class="pill" id="growTree" type="button" data-i18n="grow_tree">+ Grow a tree</button><button class="pill" id="reset" type="button" data-i18n="reset_field">Reset field</button><span class="pill count"><span data-i18n="plants_grown">Plants grown</span> <b id="pct">0</b></span></div>
+<div class="tools" id="chip"><button class="pill" id="growTree" type="button"><span class="fix" data-i18n="grow_tree">+ Grow a tree</span></button><button class="pill" id="reset" type="button"><span class="fix" data-i18n="reset_field">Reset field</span></button><span class="pill count"><span class="fix" data-i18n="plants_grown">Plants grown</span> <b id="pct">0</b></span></div>
 <div class="hint" id="hint" data-i18n="hint">Move your cursor (or finger) across the soil</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -656,6 +668,15 @@ function textFor(el, l){
   return tx(k, l);
 }
 function setText(el, l){
+  if (el.classList.contains('fix')) {
+    if (!el.dataset.built && UI) {
+      el.textContent = '';
+      for (const c of CODES()) { const sp = document.createElement('span'); sp.lang = c; sp.dataset.l = c; sp.textContent = tx(el.dataset.i18n, c) || ''; el.appendChild(sp); }
+      el.dataset.built = '1';
+    }
+    el.querySelectorAll(':scope>span').forEach(sp => { const on = sp.dataset.l === l; sp.classList.toggle('on', on); sp.setAttribute('aria-hidden', on ? 'false' : 'true'); });
+    return;
+  }
   if (el.dataset.i18n) { const s = textFor(el, l); if (s) el.textContent = s; }
   if (el.dataset.i18nPh) el.placeholder = tx(el.dataset.i18nPh, l) || el.placeholder;
   if (el.dataset.i18nAria) el.setAttribute('aria-label', tx(el.dataset.i18nAria, l) || '');

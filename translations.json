@@ -1,5 +1,5 @@
 {
-  "_readme": "All CropGuard texts. To add a language: copy the whole 'en' block, give it a new code (e.g. 'gu'), translate every value, and add the code to 'languages'.",
+  "_readme": "All Krushi Guard texts. To add a language: copy the whole 'en' block, give it a new code (e.g. 'gu'), translate every value, and add the code to 'languages'.",
   "languages": {
     "en": {
       "name": "English",
@@ -19,8 +19,8 @@
   },
   "en": {
     "ui": {
-      "title_pre": "Crop",
-      "title_post": "Guard AI",
+      "title_pre": "Krushi",
+      "title_post": " Guard",
       "badge_text": "AI-Powered · ResNet-50 · PlantVillage",
       "hero_sub": "Instant crop disease detection for Indian farmers — snap, upload, protect.",
       "num_acc": "99.57%",
@@ -68,7 +68,7 @@
       "plants_grown": "Plants grown",
       "home_title": "Healthy crops start here",
       "home_title_named": "Namaste {name}, your farm is ready",
-      "home_sub": "Take a photo of a leaf. CropGuard finds the disease and tells you what to do.",
+      "home_sub": "Take a photo of a leaf. Krushi Guard finds the disease and tells you what to do.",
       "check_btn": "Check my crop",
       "ask_btn": "Ask a question",
       "speak": "Read aloud",
@@ -76,7 +76,8 @@
       "analyzing": "Checking the leaf…",
       "err_read_image": "Could not read this image. Please try another photo.",
       "scene_label": "3D farm that grows as you move your cursor",
-      "back_home": "← Back to my farm"
+      "back_home": "← Back to my farm",
+      "brand": "Krushi Guard"
     },
     "crops": {
       "Apple": "Apple",
@@ -160,8 +161,8 @@
   },
   "hi": {
     "ui": {
-      "title_pre": "क्रॉप",
-      "title_post": "गार्ड एआई",
+      "title_pre": "कृषि",
+      "title_post": " गार्ड",
       "badge_text": "एआई-संचालित · रेज़नेट-50 · प्लांटविलेज",
       "hero_sub": "भारतीय किसानों के लिए तत्काल फसल रोग की पहचान - फोटो लें, अपलोड करें, सुरक्षित करें।",
       "num_acc": "99.57%",
@@ -209,7 +210,7 @@
       "plants_grown": "उगे पौधे",
       "home_title": "स्वस्थ फसल की शुरुआत यहीं से",
       "home_title_named": "नमस्ते {name}, आपका खेत तैयार है",
-      "home_sub": "पत्ती की फोटो लीजिए। CropGuard रोग पहचानकर बताएगा कि क्या करना है।",
+      "home_sub": "पत्ती की फोटो लीजिए। कृषि गार्ड रोग पहचानकर बताएगा कि क्या करना है।",
       "check_btn": "मेरी फसल जाँचें",
       "ask_btn": "सवाल पूछें",
       "speak": "सुनिए",
@@ -217,7 +218,8 @@
       "analyzing": "पत्ती की जाँच हो रही है…",
       "err_read_image": "यह फोटो पढ़ी नहीं जा सकी। कृपया दूसरी फोटो आज़माएँ।",
       "scene_label": "3D खेत जो कर्सर घुमाने पर बढ़ता है",
-      "back_home": "← मेरे खेत पर वापस"
+      "back_home": "← मेरे खेत पर वापस",
+      "brand": "कृषि गार्ड"
     },
     "crops": {
       "Apple": "सेब",
@@ -301,8 +303,8 @@
   },
   "mr": {
     "ui": {
-      "title_pre": "क्रॉप",
-      "title_post": "गार्ड एआई",
+      "title_pre": "कृषी",
+      "title_post": " गार्ड",
       "badge_text": "एआय-चालित · रेझनेट-50 · प्लांटव्हिलेज",
       "hero_sub": "भारतीय शेतकऱ्यांसाठी त्वरित पीक रोग शोधक यंत्रणा — फोटो काढा, अपलोड करा, संरक्षण करा.",
       "num_acc": "99.57%",
@@ -350,7 +352,7 @@
       "plants_grown": "उगवलेली रोपे",
       "home_title": "निरोगी पिकांची सुरुवात इथून",
       "home_title_named": "नमस्कार {name}, तुमचे शेत तयार आहे",
-      "home_sub": "पानाचा फोटो काढा. CropGuard रोग ओळखून काय करायचे ते सांगेल.",
+      "home_sub": "पानाचा फोटो काढा. कृषी गार्ड रोग ओळखून काय करायचे ते सांगेल.",
       "check_btn": "माझे पीक तपासा",
       "ask_btn": "प्रश्न विचारा",
       "speak": "ऐका",
@@ -358,7 +360,8 @@
       "analyzing": "पानाची तपासणी सुरू आहे…",
       "err_read_image": "हा फोटो वाचता आला नाही. कृपया दुसरा फोटो वापरून पाहा.",
       "scene_label": "कर्सर फिरवल्यावर वाढणारे 3D शेत",
-      "back_home": "← माझ्या शेतात परत"
+      "back_home": "← माझ्या शेतात परत",
+      "brand": "कृषी गार्ड"
     },
     "crops": {
       "Apple": "सफरचंद",

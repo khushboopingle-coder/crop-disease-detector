@@ -132,7 +132,7 @@ def main(test_dir, model_path=ROOT / "best_model.pth", tag=""):
         ax.add_patch(plt.Rectangle((true_ids[i] - 0.5, i - 0.5), 1, 1, fill=False, ec="#d62728", lw=1))
     ax.set_xlabel("Predicted (all 38 PlantVillage classes)")
     ax.set_ylabel("True class (PlantDoc test, mapped)")
-    ax.set_title(f"CropGuard ResNet-50{' (' + tag + ')' if tag else ''} on PlantDoc field images - "
+    ax.set_title(f"Krushi Guard ResNet-50{' (' + tag + ')' if tag else ''} on PlantDoc field images - "
                  f"top-1 {acc:.1%}, top-3 {top3_acc:.1%}, n={n}  (red box = correct class)")
     fig.tight_layout()
     fig.savefig(OUT / f"confusion_matrix{suffix}.png", dpi=130)

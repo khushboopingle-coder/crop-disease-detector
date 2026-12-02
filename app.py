@@ -7,7 +7,7 @@ from pathlib import Path
 import i18n
 from i18n import t
 
-st.set_page_config(page_title="CropGuard AI", page_icon="🌿", layout="wide")
+st.set_page_config(page_title="Krushi Guard", page_icon="🌿", layout="wide")
 
 HERE = Path(__file__).parent
 LANGS = i18n.languages()                       # {"en": {...}, "hi": {...}, "mr": {...}}

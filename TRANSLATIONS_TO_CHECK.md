@@ -20,7 +20,8 @@ Please ask a native speaker to read these lines. All texts live in `translations
 | back_home | ← Back to my farm | ← मेरे खेत पर वापस | ← माझ्या शेतात परत |
 | home_title | Healthy crops start here | स्वस्थ फसल की शुरुआत यहीं से | निरोगी पिकांची सुरुवात इथून |
 | home_title_named | Namaste {name}, your farm is ready | नमस्ते {name}, आपका खेत तैयार है | नमस्कार {name}, तुमचे शेत तयार आहे |
-| home_sub | Take a photo of a leaf… | पत्ती की फोटो लीजिए। CropGuard रोग पहचानकर बताएगा कि क्या करना है। | पानाचा फोटो काढा. CropGuard रोग ओळखून काय करायचे ते सांगेल. |
+| brand | Krushi Guard | कृषि गार्ड | कृषी गार्ड |
+| home_sub | Take a photo of a leaf… | पत्ती की फोटो लीजिए। कृषि गार्ड रोग पहचानकर बताएगा कि क्या करना है। | पानाचा फोटो काढा. कृषी गार्ड रोग ओळखून काय करायचे ते सांगेल. |
 | check_btn | Check my crop | मेरी फसल जाँचें | माझे पीक तपासा |
 | ask_btn | Ask a question | सवाल पूछें | प्रश्न विचारा |
 | speak | Read aloud | सुनिए | ऐका |
@@ -48,5 +49,5 @@ Questions for the reviewer:
 - mr → ui → gradcam_title: "एआई (AI) ने कुठे पाहिले" — check that the wording is natural Marathi.
 - mr → treatments → Tomato___Late_blight: "संसर्ग केलेले झाड" — probably "संसर्ग झालेली झाडे".
 - mr → treatments → Tomato___Bacterial_spot / Pepper bell: "तुषार सिंचन टाळा" — check it says "avoid overhead (sprinkler) watering".
-- hi / mr → ui → title_pre/title_post: the brand is written "क्रॉपगार्ड एआई". Decide if the brand should stay in English letters.
+- hi / mr → ui → brand: the app name is "कृषि गार्ड" (Hindi) and "कृषी गार्ड" (Marathi), as you asked.
 - The farmer's name stays exactly as typed (it is not converted to Devanagari).

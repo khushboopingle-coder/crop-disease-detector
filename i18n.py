@@ -1,4 +1,4 @@
-"""Tiny translation helper for CropGuard.
+"""Tiny translation helper for Krushi Guard.
 
 Every text lives in translations.json. Use t("login_title", "hi") to get a text.
 If a text is missing in a language, the English one is shown instead.
