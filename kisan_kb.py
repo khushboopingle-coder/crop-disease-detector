@@ -26,7 +26,7 @@ CROP_WORDS = {
     "soybean": ["soybean", "soya", "सोयाबीन", "सोयाबिन"],
     "tur": ["tur", "toor", "arhar", "pigeon pea", "redgram", "red gram", "तूर", "तुर", "अरहर"],
     "gram": ["chickpea", "gram", "chana", "harbhara", "चना", "हरभरा", "चणा"],
-    "wheat": ["wheat", "gehu", "गेहूं", "गेहूँ", "गहू"],
+    "wheat": ["wheat", "gehu", "गेहूं", "गेहूँ", "गहू", "गव्ह"],
     "orange": ["orange", "santra", "citrus", "mosambi", "संतरा", "संत्रा", "संत्र", "मोसंबी", "लिंबूवर्गीय"],
     "chilli": ["chilli", "chili", "mirchi", "मिर्च", "मिरची"],
     "onion": ["onion", "pyaz", "kanda", "प्याज", "कांदा", "कांद"],
@@ -44,6 +44,39 @@ CROP_WORDS = {
     "strawberry": ["strawberry", "स्ट्रॉबेरी", "स्ट्रोबेरी"],
     "squash": ["squash", "pumpkin", "kaddu", "कद्दू", "भोपळा", "लौकी"],
 }
+
+
+# common farming words (Hindi / Marathi -> English): an English "gloss" of a Devanagari question
+# is searched too, so Hindi/Marathi questions find English KCC notes even without the AI translator
+GLOSS = {
+    "खाद": "fertilizer", "खत": "fertilizer", "उर्वरक": "fertilizer", "मिट्टी": "soil", "माती": "soil", "जमीन": "soil land",
+    "जाँच": "test", "जांच": "test", "परीक्षण": "test", "तपासणी": "test", "तपास": "test", "रोग": "disease", "बीमारी": "disease",
+    "पत्ती": "leaf", "पत्तियों": "leaves", "पत्ते": "leaves", "पान": "leaf", "पाने": "leaves", "पानावर": "on leaf",
+    "धब्बे": "spots", "धब्बा": "spot", "ठिपके": "spots", "ठिपक्यां": "spots", "जैविक": "organic", "सेंद्रिय": "organic",
+    "छिड़काव": "spray", "फवारणी": "spray", "फवार": "spray", "कीट": "pest insect", "कीड": "pest", "इल्ली": "caterpillar larva",
+    "अळी": "caterpillar larva", "बीज": "seed", "बियाणे": "seed", "बुवाई": "sowing", "पेरणी": "sowing", "सिंचाई": "irrigation water",
+    "पाणी": "water", "पानी": "water", "इलाज": "treatment", "उपचार": "treatment", "उपाय": "remedy treatment", "दवा": "medicine pesticide",
+    "औषध": "medicine pesticide", "पीला": "yellow", "पीली": "yellow", "पिवळ": "yellow", "लाल": "red", "सूख": "drying", "वाळ": "drying wilting",
+    "मुरझा": "wilting", "मुड़": "curl", "मुरड": "curl", "गुंडाळ": "curl", "फूल": "flower", "फुल": "flower", "फल": "fruit", "फळ": "fruit", "गिर": "drop", "गळ": "drop", "मौसम": "season weather",
+    "हंगाम": "season", "बुरशी": "fungus", "फफूंद": "fungus", "खरपतवार": "weed", "तण": "weed", "कब": "when", "केव्हा": "when",
+    "कौन": "which", "कोणते": "which", "कैसे": "how", "कसे": "how", "कशी": "how", "क्या": "what", "काय": "what", "कहाँ": "where", "कुठे": "where",
+    "खरीद": "buy shop", "खरेदी": "buy shop", "दुकान": "shop", "किसान": "farmer", "शेतकरी": "farmer", "उत्पादन": "yield", "उत्पन्न": "yield",
+}
+CROP_EN = {"cotton": "cotton", "soybean": "soybean", "tur": "pigeon pea tur", "gram": "gram chickpea", "wheat": "wheat",
+           "orange": "orange citrus", "chilli": "chilli", "onion": "onion", "tomato": "tomato", "potato": "potato", "grape": "grape",
+           "maize": "maize corn", "paddy": "paddy rice", "capsicum": "capsicum bell pepper", "apple": "apple", "peach": "peach",
+           "cherry": "cherry", "blueberry": "blueberry", "raspberry": "raspberry", "strawberry": "strawberry", "squash": "squash pumpkin"}
+
+
+def gloss(text):
+    """Rough English keywords for a Hindi/Marathi question (None for English questions)."""
+    if not any("ऀ" <= ch <= "ॿ" for ch in text):
+        return None
+    words = [en for w, en in GLOSS.items() if w in text]
+    crop = crop_of(text)
+    if crop:
+        words.insert(0, CROP_EN[crop])
+    return " ".join(dict.fromkeys(words)) or None
 
 
 def crop_of(text):
@@ -146,6 +179,8 @@ def search(question, k=6, crop_hint=None, extra_queries=()):
     """Top-k documents for the question, best first, each with a 0-1 'score'.
     extra_queries: e.g. an English translation of a Hindi/Marathi question (better matches)."""
     vecs, docs = _index()
+    g = gloss(question)
+    extra_queries = [q for q in (*extra_queries, g) if q]
     qs = embed([question, *extra_queries])
     scores = (vecs @ qs.T).max(axis=1)
     crop = crop_of(" ".join([question, *extra_queries]))

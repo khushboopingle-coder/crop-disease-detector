@@ -20,6 +20,8 @@ PAGES = ("login", "home", "work", "ask")
 farm_scene = components.declare_component("farm_scene", path=str(HERE / "farm_component"))
 # Small 🔊 button (speaker_component/index.html): browser voice if there is one, else an MP3 from the server.
 speaker = components.declare_component("speaker", path=str(HERE / "speaker_component"))
+# 🎤 button for Kisan Mitra (mic_component/index.html): speech -> text in the browser
+mic = components.declare_component("mic", path=str(HERE / "mic_component"))
 
 # ---------------- remember the farmer's choices for every page ----------------
 ss = st.session_state
@@ -110,13 +112,15 @@ def fx(html, i=0):
     return f'<div class="fx" lang="{lang}" style="--i:{i}">{html}</div>'
 
 
-def speak_button(text, key="speak"):
-    """🔊 button that reads `text` aloud, only when tapped. Always shown, in every language."""
+def speak_button(text, key="speak", speak_lang=None):
+    """🔊 button that reads `text` aloud, only when tapped. Always shown, in every language.
+    speak_lang: language of the text if it differs from the chosen one (e.g. a Marathi answer)."""
+    sl = speak_lang if speak_lang in LANGS else lang
     req = ss.get(key)          # set by the button when the browser had no voice: {"n": request id}
     audio = None
     if isinstance(req, dict) and req.get("n"):
-        audio = {"n": req["n"], "b64": tts.mp3_b64(text, lang)}
-    speaker(text=text, lang=lang, speech=LANGS[lang]["speech"], label=t("speak", lang),
+        audio = {"n": req["n"], "b64": tts.mp3_b64(text, sl)}
+    speaker(text=text, lang=sl, speech=LANGS[sl]["speech"], label=t("speak", lang),
             fail=t("speak_fail", lang), audio=audio, key=key, default=None)
 
 
@@ -140,6 +144,26 @@ def ai_engine():
 
 
 ai = ai_engine()
+
+
+@st.cache_resource(show_spinner=False)
+def kb_engine():
+    """Loads Kisan Mitra's search model and index in the background, once, when the app starts."""
+    box = {"ready": False, "error": None}
+
+    def work():
+        try:
+            import kisan_kb
+            kisan_kb.warm_up()
+            box["ready"] = True
+        except Exception as e:
+            box["error"] = repr(e)
+
+    threading.Thread(target=work, name="load-kisan-mitra", daemon=True).start()
+    return box
+
+
+kb_engine()
 
 # ---------------- the 3D farm (always first, so it never reloads) ----------------
 farm_scene(ui=i18n.ui_table(), langs=LANGS, lang=lang, chosen=ss.lang_chosen,
@@ -278,13 +302,124 @@ def back_to_farm():
 
 st.button(t("back_home", lang), key="back_home", on_click=back_to_farm)
 
-# ---------- "Ask a question": placeholder page for now (Round 2 builds it) ----------
+# ---------- "Ask a question": Kisan Mitra, the farming assistant ----------
 if ss.page == "ask":
+    import html as _html
+    import re as _re
+    import kisan_answer
+
+    def gemini_key():
+        try:
+            return st.secrets.get("GEMINI_API_KEY"), st.secrets.get("GEMINI_MODEL")
+        except Exception:                     # no secrets file
+            import os
+            return os.environ.get("GEMINI_API_KEY"), os.environ.get("GEMINI_MODEL")
+
+    st.markdown("""<style>
+    [class*="st-key-bot_"], [class*="st-key-me_"] { border-radius: 20px; padding: 14px 18px; margin: 10px 0;
+      border: 1px solid var(--kg-line); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+    [class*="st-key-bot_"] { background: var(--kg-glass); box-shadow: 0 10px 30px rgba(60,35,10,.16); margin-right: 8%; }
+    [class*="st-key-me_"] { background: color-mix(in srgb, var(--kg-green) 18%, var(--kg-glass)); margin-left: 18%; }
+    [class*="st-key-bot_"] p, [class*="st-key-bot_"] li, [class*="st-key-me_"] p { font-size: 16px; line-height: 1.65; color: var(--kg-ink) !important; }
+    .kg-who { font-size: 12.5px; font-weight: 700; color: var(--kg-soft) !important; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 4px; }
+    .kg-src { margin-top: 6px; font-size: 13.5px; }
+    .kg-src summary { cursor: pointer; font-weight: 600; color: var(--kg-soft); }
+    .kg-src ol { margin: 6px 0 0 18px; padding: 0; } .kg-src li { color: var(--kg-soft) !important; font-size: 13.5px; margin: 2px 0; }
+    .st-key-chips button, .st-key-chips2 button { background: var(--kg-field) !important; border: 1px solid var(--kg-line) !important;
+      border-radius: 999px !important; min-height: 42px; }
+    .st-key-chips button p, .st-key-chips2 button p { color: var(--kg-ink) !important; font-size: 14px !important; }
+    .st-key-new_chat button, .st-key-clear_disease button { background: transparent !important; border: 1px solid var(--kg-line) !important; border-radius: 999px !important; }
+    .st-key-new_chat button p, .st-key-clear_disease button p { color: var(--kg-soft) !important; font-size: 13.5px !important; }
+    .kg-about { display: inline-block; background: color-mix(in srgb, var(--kg-green) 15%, transparent); border: 1px solid var(--kg-line);
+      border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; color: var(--kg-ink); margin: 4px 0; }
+    [data-testid="stChatInput"] { border-radius: 18px !important; border: 1px solid var(--kg-line) !important; background: var(--kg-glass) !important;
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+    [data-testid="stChatInput"] textarea { font-size: 16px !important; color: var(--kg-ink) !important; }
+    [data-testid="stBottomBlockContainer"], [data-testid="stBottom"] > div { background: transparent !important; }
+    </style>""", unsafe_allow_html=True)
+
+    kb = kb_engine()
+    ss.setdefault("chat", [])
+    ss.setdefault("chat_disease", None)
+
     with st.container(key="ask_card"):
-        st.markdown(fx(f'<p class="kg-label">{t("coming_soon", lang)}</p><div class="kg-h">{t("ask_btn", lang)}</div>'
-                       f'<p class="kg-sub">{t("ask_sub", lang)}</p><p class="kg-note">{t("ask_meanwhile", lang)}</p>', 0),
+        st.markdown(fx(f'<div class="kg-h">🌾 {t("kisan_title", lang)}</div><p class="kg-sub">{t("kisan_sub", lang)}</p>', 0),
                     unsafe_allow_html=True)
-        st.button(t("check_btn", lang), key="go_check", on_click=lambda: ss.update(page="work"))
+        if ss.chat_disease:
+            crop_n, dis_n, healthy_n = i18n.describe(ss.chat_disease, lang)
+            name = f"{crop_n} — {t('healthy_title', lang) if healthy_n else dis_n}"
+            st.markdown(f'<span class="kg-about">🌿 {t("chat_about", lang)}: {_html.escape(name)}</span>', unsafe_allow_html=True)
+            st.button("✕ " + t("chat_clear_disease", lang), key="clear_disease", on_click=lambda: ss.update(chat_disease=None))
+        # quick question chips, in the chosen language
+        asked = None
+        with st.container(key="chips"):
+            cols = st.columns(3)
+            for i, col in enumerate(cols, 1):
+                if col.button(t(f"chip_q{i}", lang), key=f"chip{i}", use_container_width=True):
+                    asked = t(f"chip_q{i}", lang)
+        if ss.chat_disease:
+            with st.container(key="chips2"):
+                if st.button(t("chip_disease", lang), key="chip_dis", use_container_width=True):
+                    asked = t("chip_disease", lang)
+        mic_val = mic(lang=lang, speech=LANGS[lang]["speech"], label=t("mic_btn", lang), listening=t("mic_listen", lang),
+                      unsupported=t("mic_unsupported", lang), denied=t("mic_denied", lang), again=t("mic_again", lang),
+                      key="mic", default=None)
+        if isinstance(mic_val, dict) and mic_val.get("n") and mic_val["n"] != ss.get("mic_done"):
+            ss.mic_done = mic_val["n"]
+            asked = mic_val.get("text")
+        if not kb["ready"]:
+            if kb["error"]:
+                st.markdown(f'<p class="kg-note kg-err">{t("kb_error", lang)}</p>', unsafe_allow_html=True)
+            else:
+                st.markdown(loader(t("kb_loading", lang)), unsafe_allow_html=True)
+
+                @st.fragment(run_every=1.0)
+                def wait_for_kb():
+                    if kb["ready"] or kb["error"]:
+                        st.rerun()
+                wait_for_kb()
+
+    typed = st.chat_input(t("chat_ph", lang), key="chat_box")
+    question = (typed or asked or "").strip()
+
+    def show(i, msg):
+        if msg["role"] == "user":
+            with st.container(key=f"me_{i}"):
+                st.markdown(f'<p class="kg-who">{t("chat_you", lang)}</p>', unsafe_allow_html=True)
+                st.markdown(_html.escape(msg["text"]))
+            return
+        with st.container(key=f"bot_{i}"):
+            st.markdown(f'<p class="kg-who">🌾 {t("kisan_title", lang)}</p>', unsafe_allow_html=True)
+            st.markdown(msg["text"])                                  # plain markdown, no HTML from the AI
+            if msg.get("sources"):
+                icon = {"disease": "🌿", "guide": "📘", "crop": "📘", "kcc": "📞"}
+                items = "".join(f'<li>[{s["n"]}] {icon.get(s["kind"], "•")} {_html.escape(s["title"])}</li>' for s in msg["sources"])
+                st.markdown(f'<details class="kg-src"><summary>{t("sources_lbl", lang)} ({len(msg["sources"])})</summary><ol style="list-style:none">{items}</ol></details>',
+                            unsafe_allow_html=True)
+            spoken = _re.sub(r"\[\d+\]|\*\*|⚠️|#", "", msg["text"])
+            speak_button(spoken, key=f"speak_chat_{i}", speak_lang=msg.get("lang", lang))
+
+    for i, msg in enumerate(ss.chat):
+        show(i, msg)
+
+    if question:
+        if not kb["ready"]:
+            st.markdown(f'<p class="kg-note">{t("kb_loading", lang)}</p>', unsafe_allow_html=True)
+        else:
+            ss.chat.append({"role": "user", "text": question[:500]})
+            show(len(ss.chat) - 1, ss.chat[-1])
+            busy = st.empty()
+            busy.markdown(loader(t("chat_thinking", lang)), unsafe_allow_html=True)
+            key, model_name = gemini_key()
+            history = [(m["role"], m["text"]) for m in ss.chat[:-1]]
+            res = kisan_answer.answer(question, ui_lang=lang, key=key, model=model_name,
+                                      disease_cls=ss.chat_disease, history=history)
+            busy.empty()
+            ss.chat.append({"role": "bot", "text": res["text"], "sources": res["sources"], "lang": res["lang"]})
+            show(len(ss.chat) - 1, ss.chat[-1])
+
+    if ss.chat:
+        st.button("↺ " + t("chat_new", lang), key="new_chat", on_click=lambda: ss.update(chat=[]))
     st.stop()
 
 # ---------- 1. the upload card ----------
