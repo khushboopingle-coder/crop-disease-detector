@@ -1,0 +1,26 @@
+{
+  "_note": "Pesticides banned or withdrawn in India (Ministry of Agriculture / CIB&RC orders), plus a few severely restricted ones that Krushi Guard never recommends. Kept on the cautious side. Check the current official list at https://ppqs.gov.in (Pesticides banned / restricted in India) and update this file when it changes.",
+  "names": [
+    "Aldrin", "Aldicarb", "Alachlor", "Benomyl", "Benzene Hexachloride (BHC)", "Calcium Cyanide", "Carbaryl",
+    "Chlordane", "Chlorobenzilate", "Chlorfenvinphos", "Copper Acetoarsenite", "DDT (agriculture use)",
+    "Diazinon", "Dibromochloropropane", "Dichlorvos (DDVP)", "Dieldrin", "Endosulfan", "Endrin",
+    "Ethyl Mercury Chloride", "Ethyl Parathion", "Ethylene Dibromide", "Fenarimol", "Fenitrothion", "Fenthion",
+    "Heptachlor", "Lindane (Gamma-HCH)", "Linuron", "Maleic Hydrazide", "Menazone", "Methoxy Ethyl Mercury Chloride (MEMC)",
+    "Methyl Bromide (fumigant, restricted)", "Methyl Parathion", "Metoxuron", "Monocrotophos (banned on vegetables; never recommended here)",
+    "Nitrofen", "Paraquat Dimethyl Sulphate", "Pentachloronitrobenzene (PCNB)", "Pentachlorophenol", "Phenyl Mercury Acetate",
+    "Phorate", "Phosphamidon", "Sodium Cyanide", "Sodium Methane Arsonate", "Tetradifon", "Thiometon", "Toxaphene",
+    "Triazophos", "Trichloroacetic acid (TCA)", "Trichlorfon", "Tridemorph", "Trifluralin"
+  ],
+  "match_words": [
+    "aldrin", "aldicarb", "alachlor", "benomyl", "benzene hexachloride", "bhc", "calcium cyanide", "carbaryl",
+    "chlordane", "chlorobenzilate", "chlorfenvinphos", "acetoarsenite", "ddt", "diazinon", "dibromochloropropane",
+    "dichlorvos", "ddvp", "nuvan", "dieldrin", "endosulfan", "thiodan", "endrin", "ethyl mercury", "parathion", "ethylene dibromide",
+    "fenarimol", "fenitrothion", "fenthion", "heptachlor", "lindane", "linuron", "maleic hydrazide", "menazone",
+    "memc", "methyl bromide", "metoxuron", "monocrotophos", "monocil", "nuvacron", "nitrofen", "paraquat dimethyl",
+    "pentachloro", "phenyl mercury", "phorate", "thimet", "phosphamidon", "sodium cyanide", "methane arsonate",
+    "tetradifon", "thiometon", "toxaphene", "toxafen", "triazophos", "trichloroacetic", "trichlorfon", "tridemorph", "trifluralin",
+    "एंडोसल्फान", "एन्डोसल्फान", "मोनोक्रोटोफॉस", "मोनोक्रोटोफास", "फोरेट", "थिमेट", "डीडीटी", "लिंडेन", "मिथाइल पैराथियान",
+    "मिथाईल पॅराथिऑन", "पॅराथिऑन", "पैराथियान", "डायक्लोरव्हॉस", "डाइक्लोरवास", "न्यूवान", "कार्बारिल", "ट्रायझोफॉस", "ट्राइजोफॉस",
+    "फॉस्फामिडॉन", "फास्फामिडान", "अल्ड्रिन", "बीएचसी"
+  ]
+}

@@ -1,0 +1,239 @@
+{
+  "_note": "Plain-language facts for the 38 classes the leaf model knows. Chemical advice names only the product TYPE (active ingredient group), never a dose: always follow the dose on the label and ask the local agriculture officer / KVK before spraying.",
+  "Apple___Apple_scab": {
+    "symptoms": "Olive-green to dark brown velvety spots on leaves and fruit; spots turn black and corky; badly hit leaves turn yellow and drop early; fruit can crack.",
+    "cause": "Fungus Venturia inaequalis. It survives in fallen leaves and spreads with spring rain and wet leaves.",
+    "organic": "Rake and destroy fallen leaves; prune for open canopy; sulphur or lime-sulphur sprays are allowed in organic farming.",
+    "chemical": "Protective fungicides such as captan or mancozeb, or systemic ones such as myclobutanil, started at green-tip stage in wet weather.",
+    "prevention": "Plant scab-resistant varieties, remove leaf litter in autumn, prune so leaves dry quickly after rain."
+  },
+  "Apple___Black_rot": {
+    "symptoms": "Purple spots on leaves that become 'frog-eye' spots with brown centres; rotting fruit with dark rings that dry into black mummies; sunken cankers on branches.",
+    "cause": "Fungus Botryosphaeria obtusa. It lives in dead wood, cankers and mummified fruit.",
+    "organic": "Cut out dead branches and cankers, remove mummified fruit, copper sprays allowed in organic farming.",
+    "chemical": "Captan- or copper-based fungicides during the growing season.",
+    "prevention": "Keep orchard clean of dead wood and old fruit, avoid tree wounds, keep trees healthy."
+  },
+  "Apple___Cedar_apple_rust": {
+    "symptoms": "Bright yellow-orange spots on the upper leaf; small tube-like structures under the leaf; fruit may have orange spots.",
+    "cause": "Rust fungus Gymnosporangium juniperi-virginianae that needs both apple and cedar/juniper trees to complete its life.",
+    "organic": "Remove nearby cedar/juniper galls where possible; sulphur sprays in early season.",
+    "chemical": "Fungicides such as myclobutanil or mancozeb from pink-bud stage through petal fall.",
+    "prevention": "Use resistant varieties and keep cedars/junipers away from the orchard."
+  },
+  "Apple___healthy": {
+    "symptoms": "Leaves look green and clean, no spots.",
+    "cause": "No disease found.",
+    "organic": "Keep using compost and mulch.",
+    "chemical": "Not needed.",
+    "prevention": "Regular pruning, balanced fertilizer based on soil test, check leaves every week."
+  },
+  "Blueberry___healthy": {
+    "symptoms": "Healthy green leaves.", "cause": "No disease found.",
+    "organic": "Acidic soil (pH about 4.5-5.5) with organic mulch.", "chemical": "Not needed.",
+    "prevention": "Good drainage, keep soil acidic, check plants weekly."
+  },
+  "Cherry_(including_sour)___Powdery_mildew": {
+    "symptoms": "White powdery patches on young leaves and shoots; leaves curl and twist; fruit may get white patches.",
+    "cause": "Fungus Podosphaera clandestina; likes warm days, humid nights and crowded trees.",
+    "organic": "Prune for air flow; sulphur, potassium bicarbonate or neem oil sprays.",
+    "chemical": "Sulphur-based fungicides or systemic fungicides of the triazole group.",
+    "prevention": "Open canopy, avoid too much nitrogen fertilizer, remove infected shoots."
+  },
+  "Cherry_(including_sour)___healthy": {
+    "symptoms": "Healthy green leaves.", "cause": "No disease found.", "organic": "Compost and mulch.",
+    "chemical": "Not needed.", "prevention": "Prune yearly, water at the base, check weekly."
+  },
+  "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot": {
+    "symptoms": "Long, narrow, rectangular grey-brown spots between leaf veins; leaves dry up from the bottom.",
+    "cause": "Fungus Cercospora zeae-maydis; survives in maize crop leftovers; likes warm, humid weather.",
+    "organic": "Crop rotation with a non-cereal crop, plough under crop leftovers, Trichoderma-based bio-fungicide.",
+    "chemical": "Fungicides of the strobilurin or triazole group when spots reach the upper leaves.",
+    "prevention": "Resistant hybrids, rotation, do not grow maize after maize, good spacing."
+  },
+  "Corn_(maize)___Common_rust_": {
+    "symptoms": "Small, raised, rusty-brown powdery pustules on both sides of the leaf.",
+    "cause": "Rust fungus Puccinia sorghi; spores travel with wind; cool, humid weather.",
+    "organic": "Grow resistant hybrids; remove heavily infected leaves in small plots.",
+    "chemical": "Triazole or strobilurin fungicides early, when pustules first appear.",
+    "prevention": "Resistant hybrids and timely sowing."
+  },
+  "Corn_(maize)___Northern_Leaf_Blight": {
+    "symptoms": "Long cigar-shaped grey-green to tan spots (2-15 cm) on leaves; starts on lower leaves.",
+    "cause": "Fungus Exserohilum turcicum; survives in crop leftovers; moderate temperature with dew or rain.",
+    "organic": "Rotation, deep ploughing of crop leftovers, Trichoderma seed treatment.",
+    "chemical": "Mancozeb-type contact fungicide or triazole/strobilurin fungicides at first spots.",
+    "prevention": "Resistant hybrids, rotation, balanced nitrogen."
+  },
+  "Corn_(maize)___healthy": {
+    "symptoms": "Healthy green leaves.", "cause": "No disease found.",
+    "organic": "Farmyard manure or compost before sowing.", "chemical": "Not needed.",
+    "prevention": "Fertilizer as per soil test, timely weeding, watch for fall armyworm."
+  },
+  "Grape___Black_rot": {
+    "symptoms": "Brown round spots with dark borders on leaves; berries turn brown, then shrink into hard black 'mummies'.",
+    "cause": "Fungus Guignardia bidwellii; survives in mummified berries; spreads in warm wet weather.",
+    "organic": "Remove all mummies and infected canes; copper sprays allowed in organic farming.",
+    "chemical": "Mancozeb-type protective fungicides or triazole fungicides from early shoot growth.",
+    "prevention": "Clean vineyard, open canopy, good air flow."
+  },
+  "Grape___Esca_(Black_Measles)": {
+    "symptoms": "'Tiger-stripe' yellow/red bands between leaf veins; small dark spots on berries; vines can die suddenly.",
+    "cause": "Group of wood-rotting fungi that enter through pruning wounds.",
+    "organic": "Cut out and burn infected wood; protect pruning cuts with wound paste.",
+    "chemical": "No cure spray. Protect large pruning wounds with a wound sealant or fungicide paste.",
+    "prevention": "Prune in dry weather, disinfect pruning tools, avoid big wounds."
+  },
+  "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)": {
+    "symptoms": "Dark red-brown irregular spots on leaves; leaves dry and fall early.",
+    "cause": "Fungus Pseudocercospora vitis (Isariopsis); humid weather.",
+    "organic": "Remove infected leaves, improve air flow; copper sprays.",
+    "chemical": "Copper-based or mancozeb-type fungicides.",
+    "prevention": "Canopy management, avoid overhead watering, clean fallen leaves."
+  },
+  "Grape___healthy": {
+    "symptoms": "Healthy green leaves.", "cause": "No disease found.", "organic": "Compost, mulch.",
+    "chemical": "Not needed.", "prevention": "Timely pruning, canopy management, weekly checks for downy mildew in rainy weather."
+  },
+  "Orange___Haunglongbing_(Citrus_greening)": {
+    "symptoms": "Blotchy yellow mottling on leaves (not the same on both halves); small, lopsided, bitter fruit that stays green at the bottom; branches dry back.",
+    "cause": "Bacterium (Candidatus Liberibacter) spread by the citrus psyllid insect and by infected planting material.",
+    "organic": "Remove infected trees; control psyllids with neem oil or yellow sticky traps.",
+    "chemical": "No cure. Control the psyllid insect with a recommended systemic insecticide, as advised by the local agriculture officer.",
+    "prevention": "Buy certified disease-free plants from a registered nursery, control psyllids, remove infected trees early."
+  },
+  "Peach___Bacterial_spot": {
+    "symptoms": "Small water-soaked spots on leaves that become 'shot-holes'; spots and cracks on fruit.",
+    "cause": "Bacterium Xanthomonas arboricola pv. pruni; spreads with rain and wind.",
+    "organic": "Prune infected twigs; copper sprays allowed in organic farming.",
+    "chemical": "Copper-based bactericides in the dormant / early season.",
+    "prevention": "Resistant varieties, avoid too much nitrogen, windbreaks."
+  },
+  "Peach___healthy": {
+    "symptoms": "Healthy leaves.", "cause": "No disease found.", "organic": "Compost and mulch.",
+    "chemical": "Not needed.", "prevention": "Yearly pruning and balanced feeding."
+  },
+  "Pepper,_bell___Bacterial_spot": {
+    "symptoms": "Small dark water-soaked spots on leaves that turn brown; leaves yellow and fall; raised scabby spots on fruit.",
+    "cause": "Bacterium Xanthomonas; comes with seed and spreads with water splashes.",
+    "organic": "Use clean seed (hot-water seed treatment), remove infected plants, copper sprays.",
+    "chemical": "Copper-based bactericides (sometimes mixed with mancozeb).",
+    "prevention": "Disease-free seed, crop rotation, drip watering instead of overhead watering."
+  },
+  "Pepper,_bell___healthy": {
+    "symptoms": "Healthy leaves.", "cause": "No disease found.", "organic": "Compost; neem cake in soil.",
+    "chemical": "Not needed.", "prevention": "Drip watering, rotation, watch for thrips and mites."
+  },
+  "Potato___Early_blight": {
+    "symptoms": "Brown spots with rings like a target on older leaves; yellowing around spots; leaves dry from the bottom.",
+    "cause": "Fungus Alternaria solani; warm weather with dew; weak plants are hit more.",
+    "organic": "Remove lower infected leaves, rotation, Trichoderma or Bacillus-based bio-fungicides.",
+    "chemical": "Mancozeb-type or chlorothalonil contact fungicides.",
+    "prevention": "Healthy seed tubers, balanced fertilizer, rotation with non-solanaceous crops."
+  },
+  "Potato___Late_blight": {
+    "symptoms": "Water-soaked dark patches on leaves that spread fast; white mould under the leaf in humid weather; tubers get brown rot.",
+    "cause": "Water mould Phytophthora infestans; cool, cloudy, humid weather; can destroy a field in days.",
+    "organic": "Remove and destroy infected plants at once; copper sprays as protection.",
+    "chemical": "Systemic fungicides of the metalaxyl / cymoxanil group mixed with a contact fungicide; act quickly.",
+    "prevention": "Certified seed tubers, earthing up, avoid watering in the evening, follow local blight warnings."
+  },
+  "Potato___healthy": {
+    "symptoms": "Healthy leaves.", "cause": "No disease found.", "organic": "Well-rotted manure.",
+    "chemical": "Not needed.", "prevention": "Certified seed, earthing up, watch for blight in cloudy weather."
+  },
+  "Raspberry___healthy": {
+    "symptoms": "Healthy leaves.", "cause": "No disease found.", "organic": "Mulch and compost.",
+    "chemical": "Not needed.", "prevention": "Remove old canes after fruiting, good air flow."
+  },
+  "Soybean___healthy": {
+    "symptoms": "Healthy leaves.", "cause": "No disease found.",
+    "organic": "Seed treatment with Rhizobium and PSB bio-fertilizers.", "chemical": "Not needed.",
+    "prevention": "Sow on broad bed furrow (BBF) for drainage, watch for girdle beetle and yellow mosaic."
+  },
+  "Squash___Powdery_mildew": {
+    "symptoms": "White powder on leaves and stems; leaves turn yellow and dry.",
+    "cause": "Fungi such as Podosphaera xanthii; dry days with humid nights.",
+    "organic": "Neem oil, potassium bicarbonate or sulphur sprays; remove badly infected leaves.",
+    "chemical": "Sulphur-based or triazole-group fungicides.",
+    "prevention": "Good spacing, sunlight, resistant varieties."
+  },
+  "Strawberry___Leaf_scorch": {
+    "symptoms": "Many small dark purple spots on leaves; leaves look burnt and dry at the edges.",
+    "cause": "Fungus Diplocarpon earlianum; spreads with water splashes.",
+    "organic": "Remove infected leaves, use mulch, drip irrigation.",
+    "chemical": "Captan-type or other recommended protective fungicides.",
+    "prevention": "Healthy runners, renew beds every few years, avoid overhead watering."
+  },
+  "Strawberry___healthy": {
+    "symptoms": "Healthy leaves.", "cause": "No disease found.", "organic": "Straw or plastic mulch.",
+    "chemical": "Not needed.", "prevention": "Drip watering, remove old leaves."
+  },
+  "Tomato___Bacterial_spot": {
+    "symptoms": "Small dark greasy spots on leaves; small raised scabby spots on fruit.",
+    "cause": "Bacterium Xanthomonas; comes with seed; spreads with rain and overhead watering.",
+    "organic": "Clean seed, remove infected leaves, copper sprays.",
+    "chemical": "Copper-based bactericides (sometimes with mancozeb).",
+    "prevention": "Disease-free seed and seedlings, rotation, drip watering."
+  },
+  "Tomato___Early_blight": {
+    "symptoms": "Brown spots with target-like rings on older leaves; stem and fruit spots near the stalk.",
+    "cause": "Fungus Alternaria solani; warm humid weather.",
+    "organic": "Remove lower leaves, mulch, Trichoderma-based bio-fungicide.",
+    "chemical": "Mancozeb-type or chlorothalonil contact fungicides.",
+    "prevention": "Rotation, staking, balanced fertilizer, avoid wetting leaves."
+  },
+  "Tomato___Late_blight": {
+    "symptoms": "Large dark water-soaked patches on leaves and stems; white mould underneath in humid weather; brown firm rot on fruit.",
+    "cause": "Water mould Phytophthora infestans; cool humid weather; spreads very fast.",
+    "organic": "Remove and destroy infected plants immediately; copper sprays to protect healthy plants.",
+    "chemical": "Systemic fungicides of the metalaxyl / cymoxanil group with a contact fungicide.",
+    "prevention": "Healthy seedlings, good spacing, no overhead watering, keep away from potato fields with blight."
+  },
+  "Tomato___Leaf_Mold": {
+    "symptoms": "Pale yellow spots on the upper leaf and olive-green velvety mould under the leaf.",
+    "cause": "Fungus Passalora fulva; high humidity, especially in polyhouses.",
+    "organic": "Increase ventilation, remove infected leaves, avoid wetting leaves.",
+    "chemical": "Chlorothalonil or copper-based fungicides.",
+    "prevention": "Lower humidity in polyhouses, spacing, resistant varieties."
+  },
+  "Tomato___Septoria_leaf_spot": {
+    "symptoms": "Many small round spots with grey centres and dark edges on lower leaves; leaves fall.",
+    "cause": "Fungus Septoria lycopersici; wet weather; survives on crop leftovers.",
+    "organic": "Remove lower infected leaves, mulch, rotation.",
+    "chemical": "Mancozeb-type or chlorothalonil fungicides.",
+    "prevention": "Rotation, clean field, drip watering."
+  },
+  "Tomato___Spider_mites Two-spotted_spider_mite": {
+    "symptoms": "Tiny yellow dots on leaves, fine webbing under leaves; leaves turn bronze and dry. Hot, dry weather.",
+    "cause": "Two-spotted spider mite (Tetranychus urticae), a tiny pest, not a fungus.",
+    "organic": "Spray plain water under leaves, neem oil or other botanical sprays; protect natural enemies (predatory mites).",
+    "chemical": "A recommended acaricide (miticide); rotate groups to avoid resistance.",
+    "prevention": "Avoid water stress, remove weeds, do not overuse broad-spectrum insecticides."
+  },
+  "Tomato___Target_Spot": {
+    "symptoms": "Brown spots with light rings on leaves; spots can join and leaves fall; sunken spots on fruit.",
+    "cause": "Fungus Corynespora cassiicola; warm humid weather.",
+    "organic": "Remove infected leaves, spacing for air flow, rotation.",
+    "chemical": "Chlorothalonil or other recommended contact fungicides.",
+    "prevention": "Rotation, clean field, avoid long leaf wetness."
+  },
+  "Tomato___Tomato_Yellow_Leaf_Curl_Virus": {
+    "symptoms": "Leaves curl upward, become small and yellow at edges; plants are stunted; few fruits.",
+    "cause": "Virus spread by whiteflies.",
+    "organic": "Pull out and destroy infected plants; yellow sticky traps; neem oil against whiteflies; insect net in the nursery.",
+    "chemical": "No cure for the virus. Control whiteflies with a recommended systemic insecticide.",
+    "prevention": "Tolerant varieties, raise seedlings under net, remove weeds that host whiteflies, border crop of maize."
+  },
+  "Tomato___Tomato_mosaic_virus": {
+    "symptoms": "Light and dark green mosaic pattern on leaves; leaves curl or look like fern; uneven ripening of fruit.",
+    "cause": "Tomato mosaic virus; spreads by touch, tools, seeds and infected plant debris.",
+    "organic": "Remove infected plants, wash hands and disinfect tools, do not smoke near plants.",
+    "chemical": "No spray cures it.",
+    "prevention": "Virus-free seed, resistant varieties, clean tools, rotation."
+  },
+  "Tomato___healthy": {
+    "symptoms": "Healthy leaves.", "cause": "No disease found.", "organic": "Compost and neem cake.",
+    "chemical": "Not needed.", "prevention": "Staking, drip watering, weekly checks for blight, leaf curl and fruit borer."
+  }
+}
