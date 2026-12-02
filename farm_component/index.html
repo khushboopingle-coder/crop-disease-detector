@@ -14,6 +14,12 @@ PICTURE: full-screen low-poly 3D soil that sprouts seeds, crops, trees, then bir
 COLOUR and TYPE: soil brown, fresh green, sunrise gold sky; Poppins + Noto Sans Devanagari.
 LAYOUT: scene fills the screen; one glass card floats on top per page; language switch top right.
 */
+/* FIRST LOAD: the frame stays see-through (no background, normal colour scheme so the browser paints
+   no backdrop) and the app's empty-soil picture + "Loading your farm…" card show through. When the
+   first 3D picture is ready, <html> gets .shown: the scene and the login card fade in together. */
+html:not(.shown),html:not(.shown) body{background:transparent!important;color-scheme:normal!important}
+#scene{opacity:0;transition:opacity .9s ease}
+.shown #scene{opacity:1}
 :root{color-scheme:light dark;
   --glass:light-dark(rgba(255,250,240,.80),rgba(32,24,16,.78));
   --ink:light-dark(#2b2116,#f7efe2);
@@ -70,7 +76,11 @@ input,select{width:100%;font:16px Poppins,"Noto Sans Devanagari",sans-serif;colo
 :lang(hi),:lang(mr){font-family:"Noto Sans Devanagari",Poppins,system-ui,sans-serif;letter-spacing:0}
 h1:lang(hi),h1:lang(mr),h2 :lang(hi),h2 :lang(mr),h1 :lang(hi),h1 :lang(mr){line-height:1.45}
 .btn:lang(hi),.btn:lang(mr),.pill:lang(hi),.pill:lang(mr){line-height:1.6}
-.ui{opacity:0;transition:opacity .4s}body.ready .ui{opacity:1}
+.ui,.tools,.hint{opacity:0;transition:opacity .7s ease .15s}
+.shown body.ready .ui,.shown body.ready .tools{opacity:1}
+.shown body.ready .hint{opacity:1}
+.card,.hero{animation:none}
+.shown body.ready .card,.shown body.ready .hero{animation:rise .6s ease both .15s}
 /* the 3 versions of a cycling text sit on top of each other, so the card never changes size */
 .cyc{display:grid}
 .cyc>span{grid-area:1/1;opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .28s ease-in,transform .5s cubic-bezier(.22,.61,.36,1),visibility 0s .5s}
@@ -200,32 +210,38 @@ const soilTex = cv(512, 512, (g, w, h) => {
 });
 soilTex.wrapS = soilTex.wrapT = T.RepeatWrapping; soilTex.repeat.set(26, 40);
 
-const bladeTex = cv(64, 512, (g, w, h) => {
-  const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#3d6e22'); gr.addColorStop(.5, '#5f9a2e'); gr.addColorStop(1, '#8fbf4a');
-  g.fillStyle = gr; g.beginPath(); g.moveTo(w*.22, h); g.bezierCurveTo(w*.02, h*.55, w*.3, h*.15, w*.5, 0); g.bezierCurveTo(w*.7, h*.15, w*.98, h*.55, w*.78, h); g.fill();
-  g.strokeStyle = 'rgba(220,240,170,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(w*.5, h); g.lineTo(w*.5, 6); g.stroke();
-  g.strokeStyle = 'rgba(30,60,15,.25)'; g.lineWidth = 1; for (const x of [.36, .43, .57, .64]) { g.beginPath(); g.moveTo(w*x, h); g.lineTo(w*.5, 20); g.stroke(); }
-});
-const earTex = cv(64, 256, (g, w, h) => {
-  g.strokeStyle = 'rgba(214,180,100,.9)'; g.lineWidth = 1;
-  for (let i = 0; i < 26; i++) { const y = 80 + i*6; g.beginPath(); g.moveTo(w/2, y); g.lineTo(w/2 + (i%2 ? 22 : -22), y - 70); g.stroke(); } // awns
-  for (let i = 0; i < 26; i++) { const y = 90 + i*6, s = i%2 ? 1 : -1; const gr = g.createLinearGradient(w/2, y, w/2 + s*10, y); gr.addColorStop(0, '#c99a3c'); gr.addColorStop(1, '#ecd087'); g.fillStyle = gr; g.beginPath(); g.ellipse(w/2 + s*6, y, 8, 5, s*.5, 0, 7); g.fill(); }
-  g.fillStyle = '#9c7a35'; g.fillRect(w/2 - 1.5, 230, 3, 26);
-});
-const leafTex = cv(256, 256, (g, w, h) => {
-  const cols = ['#2f6b25', '#3f7f2c', '#4f9235', '#5ea43c', '#36722a', '#6fb04a'];
-  for (let i = 0; i < 22; i++) {
-    const x = 30 + R()*196, y = 30 + R()*196, a = R()*6.28, L = 34 + R()*26;
-    g.save(); g.translate(x, y); g.rotate(a);
-    g.fillStyle = pick(cols); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L*.5, -L*.32, L, 0); g.quadraticCurveTo(L*.5, L*.32, 0, 0); g.fill();
-    g.strokeStyle = 'rgba(200,230,150,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(2, 0); g.lineTo(L*.9, 0); g.stroke();
-    g.restore();
-  }
-});
-const barkTex = cv(64, 256, (g, w, h) => {
-  g.fillStyle = '#5a3d28'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 90; i++) { g.strokeStyle = R() < .5 ? 'rgba(30,18,10,.5)' : 'rgba(140,110,85,.35)'; g.lineWidth = 1 + R()*2; const x = R()*w; g.beginPath(); g.moveTo(x, R()*h); g.lineTo(x + (R()-.5)*6, R()*h); g.stroke(); }
-});
+// crop / tree textures: drawn only when the first plant grows (not before the first frame)
+let bladeTex, earTex, leafTex, barkTex;
+let makePlantTexturesDone = false;
+function makePlantTextures(){
+  if (makePlantTexturesDone) return; makePlantTexturesDone = true;
+  bladeTex = cv(64, 512, (g, w, h) => {
+    const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#3d6e22'); gr.addColorStop(.5, '#5f9a2e'); gr.addColorStop(1, '#8fbf4a');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(w*.22, h); g.bezierCurveTo(w*.02, h*.55, w*.3, h*.15, w*.5, 0); g.bezierCurveTo(w*.7, h*.15, w*.98, h*.55, w*.78, h); g.fill();
+    g.strokeStyle = 'rgba(220,240,170,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(w*.5, h); g.lineTo(w*.5, 6); g.stroke();
+    g.strokeStyle = 'rgba(30,60,15,.25)'; g.lineWidth = 1; for (const x of [.36, .43, .57, .64]) { g.beginPath(); g.moveTo(w*x, h); g.lineTo(w*.5, 20); g.stroke(); }
+  });
+  earTex = cv(64, 256, (g, w, h) => {
+    g.strokeStyle = 'rgba(214,180,100,.9)'; g.lineWidth = 1;
+    for (let i = 0; i < 26; i++) { const y = 80 + i*6; g.beginPath(); g.moveTo(w/2, y); g.lineTo(w/2 + (i%2 ? 22 : -22), y - 70); g.stroke(); } // awns
+    for (let i = 0; i < 26; i++) { const y = 90 + i*6, s = i%2 ? 1 : -1; const gr = g.createLinearGradient(w/2, y, w/2 + s*10, y); gr.addColorStop(0, '#c99a3c'); gr.addColorStop(1, '#ecd087'); g.fillStyle = gr; g.beginPath(); g.ellipse(w/2 + s*6, y, 8, 5, s*.5, 0, 7); g.fill(); }
+    g.fillStyle = '#9c7a35'; g.fillRect(w/2 - 1.5, 230, 3, 26);
+  });
+  leafTex = cv(256, 256, (g, w, h) => {
+    const cols = ['#2f6b25', '#3f7f2c', '#4f9235', '#5ea43c', '#36722a', '#6fb04a'];
+    for (let i = 0; i < 22; i++) {
+      const x = 30 + R()*196, y = 30 + R()*196, a = R()*6.28, L = 34 + R()*26;
+      g.save(); g.translate(x, y); g.rotate(a);
+      g.fillStyle = pick(cols); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L*.5, -L*.32, L, 0); g.quadraticCurveTo(L*.5, L*.32, 0, 0); g.fill();
+      g.strokeStyle = 'rgba(200,230,150,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(2, 0); g.lineTo(L*.9, 0); g.stroke();
+      g.restore();
+    }
+  });
+  barkTex = cv(64, 256, (g, w, h) => {
+    g.fillStyle = '#5a3d28'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { g.strokeStyle = R() < .5 ? 'rgba(30,18,10,.5)' : 'rgba(140,110,85,.35)'; g.lineWidth = 1 + R()*2; const x = R()*w; g.beginPath(); g.moveTo(x, R()*h); g.lineTo(x + (R()-.5)*6, R()*h); g.stroke(); }
+  });
+}
 const grassTex = cv(64, 256, (g, w, h) => {
   for (let i = 0; i < 9; i++) { g.strokeStyle = pick(['#a99a55', '#c2b06a', '#8f8a44', '#7f9a3e']); g.lineWidth = 2 + R()*2; g.beginPath(); const x = 10 + R()*44; g.moveTo(x, h); g.quadraticCurveTo(x + (R()-.5)*30, h*.5, x + (R()-.5)*40, 10 + R()*80); g.stroke(); }
 });
@@ -288,52 +304,58 @@ function blade(len, w, curve){
 }
 const mtx = (x, y, z, rx, ry, rz, s = 1) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), new T.Vector3(s, s, s));
 
-const leafMat = (tint) => new T.MeshStandardMaterial({map: bladeTex, alphaTest: .5, side: T.DoubleSide, roughness: .65, color: tint});
-const bladeMats = [leafMat(0xffffff), leafMat(0xe6f0c8), leafMat(0xd2e8b0)];
-const earMat = new T.MeshStandardMaterial({map: earTex, alphaTest: .4, side: T.DoubleSide, roughness: .8});
-const foliageMat = new T.MeshStandardMaterial({map: leafTex, alphaTest: .45, side: T.DoubleSide, roughness: .75});
-const barkMat = new T.MeshStandardMaterial({map: barkTex, roughness: .95});
-const seedMat = new T.MeshStandardMaterial({color: 0x3a2412, roughness: .9});
-const depthFor = map => new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking, map, alphaTest: .5});
-const bladeDepth = depthFor(bladeTex), leafDepth = depthFor(leafTex), earDepth = depthFor(earTex);
+// crop and tree shapes + materials: built only when the first plant grows
+let leafMat, bladeMats, earMat, foliageMat, barkMat, seedMat, depthFor, bladeDepth, leafDepth, earDepth, maize, wheat, wheatEars, tassel, seedGeo, moundGeo, moundMat, trunks, card, canopy;
+let makePlantShapesDone = false;
+function makePlantShapes(){
+  if (makePlantShapesDone) return; makePlantShapesDone = true; makePlantTextures();
+  leafMat = (tint) => new T.MeshStandardMaterial({map: bladeTex, alphaTest: .5, side: T.DoubleSide, roughness: .65, color: tint});
+  bladeMats = [leafMat(0xffffff), leafMat(0xe6f0c8), leafMat(0xd2e8b0)];
+  earMat = new T.MeshStandardMaterial({map: earTex, alphaTest: .4, side: T.DoubleSide, roughness: .8});
+  foliageMat = new T.MeshStandardMaterial({map: leafTex, alphaTest: .45, side: T.DoubleSide, roughness: .75});
+  barkMat = new T.MeshStandardMaterial({map: barkTex, roughness: .95});
+  seedMat = new T.MeshStandardMaterial({color: 0x3a2412, roughness: .9});
+  depthFor = map => new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking, map, alphaTest: .5});
+  bladeDepth = depthFor(bladeTex), leafDepth = depthFor(leafTex), earDepth = depthFor(earTex);
 
-// crop variants (merged so each plant is only a few draw calls)
-const maize = [], wheat = [], wheatEars = [];
-for (let v = 0; v < 6; v++) {
-  const L = [];
-  L.push([new T.CylinderGeometry(.03, .05, 1.5, 6).translate(0, .75, 0), new T.Matrix4()]);
-  const n = 8 + (R()*3|0);
-  for (let k = 0; k < n; k++) L.push([blade(1 + R()*.7, .2, .7 + R()*.6), mtx(0, .05 + k*.14, 0, .25 + R()*.35, k*2.4 + R()*.6, 0)]);
-  maize.push(merge(L));
-  const W = [], E = []; const m = 14 + (R()*6|0);
-  for (let k = 0; k < m; k++) { const ry = R()*6.28, tilt = .05 + R()*.35, len = .8 + R()*.6;
-    W.push([blade(len, .07, .5 + R()*.9), mtx((R()-.5)*.12, 0, (R()-.5)*.12, tilt, ry, 0)]);
-    if (k % 4 === 0) { const ex = Math.sin(ry)*Math.sin(tilt)*len*.9, ez = Math.cos(ry)*Math.sin(tilt)*len*.9;
-      E.push([new T.PlaneGeometry(.18, .5).translate(0, .25, 0), mtx(ex, len*.85, ez, tilt*.6, ry, 0)]);
-      E.push([new T.PlaneGeometry(.18, .5).translate(0, .25, 0), mtx(ex, len*.85, ez, tilt*.6, ry + 1.57, 0)]); } }
-  wheat.push(merge(W)); wheatEars.push(merge(E));
-}
-const tassel = merge([0, 1.05, 2.1].map(a => [new T.PlaneGeometry(.16, .45).translate(0, .22, 0), mtx(0, 1.45, 0, .2, a, 0)]));
-const seedGeo = new T.SphereGeometry(.07, 8, 6).scale(1, .7, 1.3);
-const moundGeo = new T.SphereGeometry(.22, 10, 6, 0, 6.3, 0, 1.4).scale(1, .35, 1);
-const moundMat = new T.MeshStandardMaterial({map: soilTex, roughness: 1, color: 0x8a6a50});
-
-// trees
-function treeTrunk(h){
-  const L = [[new T.CylinderGeometry(.12, .24, h, 8).translate(0, h/2, 0), new T.Matrix4()]];
-  for (let i = 0; i < 4; i++) L.push([new T.CylinderGeometry(.04, .09, h*.55, 6).translate(0, h*.27, 0), mtx(0, h*.62, 0, .7 + R()*.3, i*1.6 + R()*.5, 0)]);
-  return merge(L);
-}
-const trunks = [3.6, 4.4, 5.2].map(h => ({h, geo: treeTrunk(h)}));
-const card = new T.PlaneGeometry(1.25, 1.25);
-function canopy(n, rx, ry){
-  const im = new T.InstancedMesh(card, foliageMat, n); const d = new T.Object3D();
-  for (let i = 0; i < n; i++) {
-    const u = R()*6.28, v = Math.acos(2*R() - 1), r = Math.cbrt(R());
-    d.position.set(Math.sin(v)*Math.cos(u)*rx*r, Math.cos(v)*ry*r, Math.sin(v)*Math.sin(u)*rx*r);
-    d.rotation.set(R()*6.28, R()*6.28, R()*6.28); d.scale.setScalar(.8 + R()*.6); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+  // crop variants (merged so each plant is only a few draw calls)
+  maize = [], wheat = [], wheatEars = [];
+  for (let v = 0; v < 6; v++) {
+    const L = [];
+    L.push([new T.CylinderGeometry(.03, .05, 1.5, 6).translate(0, .75, 0), new T.Matrix4()]);
+    const n = 8 + (R()*3|0);
+    for (let k = 0; k < n; k++) L.push([blade(1 + R()*.7, .2, .7 + R()*.6), mtx(0, .05 + k*.14, 0, .25 + R()*.35, k*2.4 + R()*.6, 0)]);
+    maize.push(merge(L));
+    const W = [], E = []; const m = 14 + (R()*6|0);
+    for (let k = 0; k < m; k++) { const ry = R()*6.28, tilt = .05 + R()*.35, len = .8 + R()*.6;
+      W.push([blade(len, .07, .5 + R()*.9), mtx((R()-.5)*.12, 0, (R()-.5)*.12, tilt, ry, 0)]);
+      if (k % 4 === 0) { const ex = Math.sin(ry)*Math.sin(tilt)*len*.9, ez = Math.cos(ry)*Math.sin(tilt)*len*.9;
+        E.push([new T.PlaneGeometry(.18, .5).translate(0, .25, 0), mtx(ex, len*.85, ez, tilt*.6, ry, 0)]);
+        E.push([new T.PlaneGeometry(.18, .5).translate(0, .25, 0), mtx(ex, len*.85, ez, tilt*.6, ry + 1.57, 0)]); } }
+    wheat.push(merge(W)); wheatEars.push(merge(E));
   }
-  im.castShadow = !mobile; im.customDepthMaterial = leafDepth; return im;
+  tassel = merge([0, 1.05, 2.1].map(a => [new T.PlaneGeometry(.16, .45).translate(0, .22, 0), mtx(0, 1.45, 0, .2, a, 0)]));
+  seedGeo = new T.SphereGeometry(.07, 8, 6).scale(1, .7, 1.3);
+  moundGeo = new T.SphereGeometry(.22, 10, 6, 0, 6.3, 0, 1.4).scale(1, .35, 1);
+  moundMat = new T.MeshStandardMaterial({map: soilTex, roughness: 1, color: 0x8a6a50});
+
+  // trees
+  function treeTrunk(h){
+    const L = [[new T.CylinderGeometry(.12, .24, h, 8).translate(0, h/2, 0), new T.Matrix4()]];
+    for (let i = 0; i < 4; i++) L.push([new T.CylinderGeometry(.04, .09, h*.55, 6).translate(0, h*.27, 0), mtx(0, h*.62, 0, .7 + R()*.3, i*1.6 + R()*.5, 0)]);
+    return merge(L);
+  }
+  trunks = [3.6, 4.4, 5.2].map(h => ({h, geo: treeTrunk(h)}));
+  card = new T.PlaneGeometry(1.25, 1.25);
+  canopy = function(n, rx, ry){
+    const im = new T.InstancedMesh(card, foliageMat, n); const d = new T.Object3D();
+    for (let i = 0; i < n; i++) {
+      const u = R()*6.28, v = Math.acos(2*R() - 1), r = Math.cbrt(R());
+      d.position.set(Math.sin(v)*Math.cos(u)*rx*r, Math.cos(v)*ry*r, Math.sin(v)*Math.sin(u)*rx*r);
+      d.rotation.set(R()*6.28, R()*6.28, R()*6.28); d.scale.setScalar(.8 + R()*.6); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+    }
+    im.castShadow = !mobile; im.customDepthMaterial = leafDepth; return im;
+  }
 }
 
 // ---------- plants ----------
@@ -344,6 +366,7 @@ function add(g, mesh, s, e, how, sc){ if (sc) mesh.scale.setScalar(sc); mesh.use
 function shadowy(m, depth){ m.castShadow = !mobile; if (depth) m.customDepthMaterial = depth; return m; }
 
 function makePlant(x, z, kind, age, fast){
+  makePlantShapes();
   const g = new T.Group(); g.position.set(x, .1, z); g.rotation.y = R()*6.28;
   add(g, new T.Mesh(moundGeo, moundMat), 0, .1, 'pop');
   const sd = add(g, new T.Mesh(seedGeo, seedMat), 0, .06, 'seed'); sd.position.y = .05;
@@ -433,34 +456,45 @@ function hill(zFront, depth, height, hex, seed, f, mix){
   const m = new T.Mesh(geo, new T.MeshLambertMaterial({vertexColors: true, fog: false}));
   m.position.z = zFront - depth/2; scene.add(m);
 }
-hill(-150, 90, 34, 0x8fa3a0, 4.1, .016, .45);
-hill(-110, 70, 22, 0x86a072, 2.3, .022, .25);
-hill(-78, 50, 12, 0x5f7f4a, 1.1, .03, .1);
+function addHills(){
+  hill(-150, 90, 34, 0x8fa3a0, 4.1, .016, .45);
+  hill(-110, 70, 22, 0x86a072, 2.3, .022, .25);
+  hill(-78, 50, 12, 0x5f7f4a, 1.1, .03, .1);
+}
 
 // ---------- dry grass, dust ----------
-{ const tuft = merge([0, 1.05, 2.1].map(a => [new T.PlaneGeometry(.5, .5).translate(0, .25, 0), mtx(0, 0, 0, 0, a, 0)]));
+function addGrass(){ const tuft = merge([0, 1.05, 2.1].map(a => [new T.PlaneGeometry(.5, .5).translate(0, .25, 0), mtx(0, 0, 0, 0, a, 0)]));
   const n = mobile ? 120 : 320, im = new T.InstancedMesh(tuft, new T.MeshStandardMaterial({map: grassTex, alphaTest: .4, side: T.DoubleSide, roughness: 1}), n), d = new T.Object3D();
   for (let i = 0; i < n; i++) { const edge = R() < .6; d.position.set(edge ? (R() < .5 ? -1 : 1)*(FW/2 - 3 + R()*20) : (R()-.5)*FW, .05, 14 - R()*60); d.rotation.y = R()*6.28; d.scale.setScalar(.6 + R()*.9); d.updateMatrix(); im.setMatrixAt(i, d.matrix); }
   scene.add(im); }
-const dustN = mobile ? 60 : 160, dustPos = new Float32Array(dustN*3);
-for (let i = 0; i < dustN; i++) { dustPos[i*3] = (R()-.5)*40; dustPos[i*3+1] = .5 + R()*6; dustPos[i*3+2] = (R()-.5)*30 - 4; }
-const dustGeo = new T.BufferGeometry(); dustGeo.setAttribute('position', new T.BufferAttribute(dustPos, 3));
-const dust = new T.Points(dustGeo, new T.PointsMaterial({map: dotTex, size: .13, transparent: true, opacity: .7, depthWrite: false, blending: T.AdditiveBlending, color: 0xffe2b0}));
-scene.add(dust);
+const dustN = mobile ? 60 : 160; let dust = null;
+function addDust(){
+  const dustPos = new Float32Array(dustN*3);
+  for (let i = 0; i < dustN; i++) { dustPos[i*3] = (R()-.5)*40; dustPos[i*3+1] = .5 + R()*6; dustPos[i*3+2] = (R()-.5)*30 - 4; }
+  const dustGeo = new T.BufferGeometry(); dustGeo.setAttribute('position', new T.BufferAttribute(dustPos, 3));
+  dust = new T.Points(dustGeo, new T.PointsMaterial({map: dotTex, size: .13, transparent: true, opacity: .7, depthWrite: false, blending: T.AdditiveBlending, color: 0xffe2b0}));
+  scene.add(dust);
+}
 
 // ---------- birds: real body, bending wings, flying as a flock ----------
 const birds = []; let birdsOn = false;
-const birdMat = new T.MeshStandardMaterial({color: 0x3a2d24, side: T.DoubleSide, roughness: .85});
-const beakMat = new T.MeshStandardMaterial({color: 0xc9a050, roughness: .6});
-const bBody = new T.LatheGeometry([[0,0],[.035,.03],[.06,.09],[.075,.18],[.07,.3],[.05,.42],[.025,.52],[0,.56]].map(q => new T.Vector2(q[0], q[1])), 10);
-bBody.rotateX(Math.PI/2).translate(0, 0, -.28);
-const bHead = new T.SphereGeometry(.052, 10, 8).translate(0, .018, -.27);
-const bBeak = new T.ConeGeometry(.016, .07, 6).rotateX(-Math.PI/2).translate(0, .012, -.345);
-const tailS = new T.Shape(); tailS.moveTo(0, 0); tailS.lineTo(-.1, .2); tailS.quadraticCurveTo(0, .25, .1, .2); tailS.lineTo(0, 0);
-const bTail = new T.ShapeGeometry(tailS, 4).rotateX(Math.PI/2).translate(0, 0, .2);
-const innerS = new T.Shape(); innerS.moveTo(0, -.07); innerS.lineTo(.4, -.04); innerS.lineTo(.41, .09); innerS.quadraticCurveTo(.2, .14, 0, .12); innerS.lineTo(0, -.07);
-const outerS = new T.Shape(); outerS.moveTo(0, -.04); outerS.quadraticCurveTo(.3, -.06, .56, .03); outerS.quadraticCurveTo(.32, .08, 0, .09); outerS.lineTo(0, -.04);
-const bInner = new T.ShapeGeometry(innerS, 4).rotateX(-Math.PI/2), bOuter = new T.ShapeGeometry(outerS, 6).rotateX(-Math.PI/2);
+// bird shapes: built only when the birds first come
+let birdMat, beakMat, bBody, bHead, bBeak, tailS, bTail, innerS, outerS, bInner, bOuter;
+let makeBirdShapesDone = false;
+function makeBirdShapes(){
+  if (makeBirdShapesDone) return; makeBirdShapesDone = true;
+  birdMat = new T.MeshStandardMaterial({color: 0x3a2d24, side: T.DoubleSide, roughness: .85});
+  beakMat = new T.MeshStandardMaterial({color: 0xc9a050, roughness: .6});
+  bBody = new T.LatheGeometry([[0,0],[.035,.03],[.06,.09],[.075,.18],[.07,.3],[.05,.42],[.025,.52],[0,.56]].map(q => new T.Vector2(q[0], q[1])), 10);
+  bBody.rotateX(Math.PI/2).translate(0, 0, -.28);
+  bHead = new T.SphereGeometry(.052, 10, 8).translate(0, .018, -.27);
+  bBeak = new T.ConeGeometry(.016, .07, 6).rotateX(-Math.PI/2).translate(0, .012, -.345);
+  tailS = new T.Shape(); tailS.moveTo(0, 0); tailS.lineTo(-.1, .2); tailS.quadraticCurveTo(0, .25, .1, .2); tailS.lineTo(0, 0);
+  bTail = new T.ShapeGeometry(tailS, 4).rotateX(Math.PI/2).translate(0, 0, .2);
+  innerS = new T.Shape(); innerS.moveTo(0, -.07); innerS.lineTo(.4, -.04); innerS.lineTo(.41, .09); innerS.quadraticCurveTo(.2, .14, 0, .12); innerS.lineTo(0, -.07);
+  outerS = new T.Shape(); outerS.moveTo(0, -.04); outerS.quadraticCurveTo(.3, -.06, .56, .03); outerS.quadraticCurveTo(.32, .08, 0, .09); outerS.lineTo(0, -.04);
+  bInner = new T.ShapeGeometry(innerS, 4).rotateX(-Math.PI/2), bOuter = new T.ShapeGeometry(outerS, 6).rotateX(-Math.PI/2);
+}
 function wing(side){
   const root = new T.Group(); root.scale.x = side; root.position.x = .04*side;
   const shoulder = new T.Group(); root.add(shoulder); shoulder.add(new T.Mesh(bInner, birdMat));
@@ -469,6 +503,7 @@ function wing(side){
 }
 const flockAt = (t, out) => out.set(Math.sin(t*.07)*22, 7.5 + Math.sin(t*.13)*1.2, -15 + Math.sin(t*.05 + 1)*7);
 function addBirds(n){
+  makeBirdShapes();
   for (let i = 0; i < n; i++) {
     const b = new T.Group();
     b.add(new T.Mesh(bBody, birdMat), new T.Mesh(bHead, birdMat), new T.Mesh(bBeak, beakMat), new T.Mesh(bTail, birdMat));
@@ -517,13 +552,16 @@ function go(m){
   document.getElementById('chip').hidden = page;
   document.getElementById('hint').hidden = m !== 'login';
   placeHint();
-  if (m !== 'login') { fillFarm(); if (!birdsOn) { birdsOn = true; addBirds(mobile ? 5 : 9); birds.forEach(b => b.born = -99); } }
-  if (page) {
-    step(1/60); renderer.render(scene, camera);
-    document.getElementById('still').style.backgroundImage = 'url(' + canvas.toDataURL('image/jpeg', .85) + ')';
-    document.body.classList.add('work');
-    setTimeout(() => { if (mode === 'work' || mode === 'ask') canvas.style.visibility = 'hidden'; }, 650);
-  } else { document.body.classList.remove('work'); canvas.style.visibility = 'visible'; }
+  whenBuilt(() => {
+    if (mode !== m) return;                        // the farmer already moved on
+    if (m !== 'login') { fillFarm(); if (!birdsOn) { birdsOn = true; addBirds(mobile ? 5 : 9); birds.forEach(b => b.born = -99); } }
+    if (page) {
+      step(1/60); renderer.render(scene, camera);
+      document.getElementById('still').style.backgroundImage = 'url(' + canvas.toDataURL('image/jpeg', .85) + ')';
+      document.body.classList.add('work');
+      setTimeout(() => { if (mode === 'work' || mode === 'ask') canvas.style.visibility = 'hidden'; }, 650);
+    } else { document.body.classList.remove('work'); canvas.style.visibility = 'visible'; }
+  });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { go(b.dataset.go); report(); } });
 pages.login.addEventListener('submit', e => {
@@ -629,9 +667,9 @@ function step(dt){
     b.R.shoulder.rotation.z = sh; b.R.elbow.rotation.z = el;
     if (flapping) b.b.position.y -= Math.sin(w)*.04;
   }
-  const dp = dust.geometry.attributes.position;
-  for (let i = 0; i < dustN; i++) { dp.array[i*3] += Math.sin(clock*.3 + i)*.004 + .003; dp.array[i*3+1] += Math.cos(clock*.4 + i*1.7)*.003; if (dp.array[i*3] > 20) dp.array[i*3] = -20; }
-  dp.needsUpdate = true;
+  if (dust) { const dp = dust.geometry.attributes.position;
+    for (let i = 0; i < dustN; i++) { dp.array[i*3] += Math.sin(clock*.3 + i)*.004 + .003; dp.array[i*3+1] += Math.cos(clock*.4 + i*1.7)*.003; if (dp.array[i*3] > 20) dp.array[i*3] = -20; }
+    dp.needsUpdate = true; }
   camera.position.x += (camBase.x + mouse.x*2 - camera.position.x)*.04;
   camera.position.y += (camBase.y - mouse.y*1 - camera.position.y)*.04;
   camera.lookAt(0, 2, -8);
@@ -641,12 +679,41 @@ let prevT = performance.now(), running = true;
 document.addEventListener('visibilitychange', () => { running = !document.hidden; prevT = performance.now(); });
 function loop(now){
   requestAnimationFrame(loop);
-  if (!running || mode === 'work' || mode === 'ask') return;
+  if (!built || !running || mode === 'work' || mode === 'ask') return;
   const dt = Math.min(.05, (now - prevT)/1000); prevT = now;
   step(reduce ? 0 : dt); renderer.render(scene, camera);
 }
-if (reduce) { clock = 40; fillFarm(); }   // reduced motion: show the grown farm, no growing animation
-requestAnimationFrame(loop);
+
+// ---------- build in small steps, so the first picture comes as early as possible ----------
+// frame 1: sky + soil + light (already made above) -> first picture
+// frame 2: the hills      frame 3: dry grass and dust      then: show the farm
+// later, when the browser is idle: crop, tree and bird shapes (until then they are made on first use)
+let built = false; const afterBuild = [];
+function whenBuilt(f){ if (built) f(); else afterBuild.push(f); }
+const steps = [addHills, () => { addGrass(); addDust(); }];
+function build(){
+  camera.lookAt(0, 2, -8);                       // (step() does this later, every frame)
+  renderer.render(scene, camera);                // compiles the shaders of what was just added
+  if (steps.length) { steps.shift()(); requestAnimationFrame(build); return; }
+  built = true; prevT = performance.now();
+  if (reduce) { clock = 40; fillFarm(); }   // reduced motion: show the grown farm, no growing animation
+  afterBuild.splice(0).forEach(f => f());
+  renderer.render(scene, camera);
+  requestAnimationFrame(() => { maybeShow(); requestAnimationFrame(loop); });
+}
+requestAnimationFrame(build);
+
+// show the farm (fade in) once the scene is built AND the texts have arrived
+let shownDone = false;
+function maybeShow(){
+  if (shownDone || !built || !document.body.classList.contains('ready')) return;
+  shownDone = true; prevT = performance.now();
+  document.documentElement.classList.add('shown');
+  setTimeout(placeHint, 900);
+  if (UI && window.parent !== window) report({loaded: 1});   // tells the app it may now start the slow loaders
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 400));
+  idle(() => { makePlantShapes(); idle(makeBirdShapes); });
+}
 
 // =====================================================================
 // MULTILINGUAL LAYER
@@ -794,7 +861,7 @@ function onArgs(a){
     if (farmerName) document.getElementById('nm').value = farmerName;
     if (!chosen) startCycle();
     if (a.page && a.page !== mode) go(a.page);
-    document.body.classList.add('ready'); lastArgs = a;
+    document.body.classList.add('ready'); lastArgs = a; maybeShow();
     if (document.fonts) document.fonts.ready.then(placeHint);
     toST('streamlit:setFrameHeight', {height: 0});
     return;
@@ -812,7 +879,7 @@ function onArgs(a){
   lastArgs = a;
 }
 toST('streamlit:componentReady', {apiVersion: 1});
-setTimeout(() => document.body.classList.add('ready'), 1500);   // opened on its own (no Streamlit): show the English design
+setTimeout(() => { document.body.classList.add('ready'); maybeShow(); }, 1500);   // opened on its own (no Streamlit): show the English design
 }
 </script>
 </body>

@@ -137,7 +137,8 @@
       "ai_why_network": "(Reason: could not reach Gemini — internet problem.)",
       "ai_why_package": "(Reason: the google-genai package is not installed.)",
       "ai_why_empty": "(Reason: Gemini sent an empty answer.)",
-      "ai_why_other": "(Reason: Gemini gave an unexpected error.)"
+      "ai_why_other": "(Reason: Gemini gave an unexpected error.)",
+      "loading_farm": "Loading your farm…"
     },
     "crops": {
       "Apple": "Apple",
@@ -339,7 +340,8 @@
       "ai_why_network": "(कारण: Gemini तक नहीं पहुँच सके — इंटरनेट की समस्या।)",
       "ai_why_package": "(कारण: google-genai पैकेज इंस्टॉल नहीं है।)",
       "ai_why_empty": "(कारण: Gemini ने खाली जवाब भेजा।)",
-      "ai_why_other": "(कारण: Gemini में अनपेक्षित गड़बड़ी हुई।)"
+      "ai_why_other": "(कारण: Gemini में अनपेक्षित गड़बड़ी हुई।)",
+      "loading_farm": "आपका खेत लोड हो रहा है…"
     },
     "crops": {
       "Apple": "सेब",
@@ -541,7 +543,8 @@
       "ai_why_network": "(कारण: Gemini पर्यंत पोहोचता आले नाही — इंटरनेटची अडचण.)",
       "ai_why_package": "(कारण: google-genai पॅकेज इन्स्टॉल नाही.)",
       "ai_why_empty": "(कारण: Gemini ने रिकामे उत्तर पाठवले.)",
-      "ai_why_other": "(कारण: Gemini मध्ये अनपेक्षित अडचण आली.)"
+      "ai_why_other": "(कारण: Gemini मध्ये अनपेक्षित अडचण आली.)",
+      "loading_farm": "तुमचे शेत लोड होत आहे…"
     },
     "crops": {
       "Apple": "सफरचंद",

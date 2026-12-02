@@ -66,7 +66,10 @@ def get_base64_image(image_path):
         return ""
 
 
-bg = get_base64_image("farm_still.jpg")   # still of our grown 3D farm, shown while the live farm loads
+# First-load picture: the EMPTY farm (sky, hills, bare soil), painted by make_soil_still.py from the
+# 3D scene's own camera and shapes, so the live farm fades in on top of it without a jump.
+bg = get_base64_image("farm_soil.webp")          # wide screens
+bg_tall = get_base64_image("farm_soil_tall.webp")  # phones (portrait)
 css_text = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
 
 st.markdown(f"""
@@ -78,9 +81,9 @@ st.markdown(f"""
 }}
 {'.stApp * { letter-spacing: 0 !important; }' if DEV else ''}
 .stApp {{
-    background-image: url("data:image/jpeg;base64,{bg}");
-    background-size: cover; background-position: center; background-attachment: fixed;
+    background: #e9d6b8 url("data:image/webp;base64,{bg}") center / cover no-repeat fixed;
 }}
+@media (max-aspect-ratio: 3/4) {{ .stApp {{ background-image: url("data:image/webp;base64,{bg_tall}"); }} }}
 section[data-testid="stSidebar"], header[data-testid="stHeader"], [data-testid="stDecoration"] {{ display: none !important; }}
 
 /* ---- the 3D farm fills the whole screen, behind everything ---- */
@@ -145,9 +148,6 @@ def ai_engine():
     return box
 
 
-ai = ai_engine()
-
-
 def _clean(v):
     return str(v).strip().strip('"').strip("'").strip() if v else None
 
@@ -204,9 +204,69 @@ def kb_engine():
     return box
 
 
-kb_engine()
+# The AI model (torch) and Kisan Mitra's search are slow to load and would slow down the very first
+# page. So they start only after the 3D farm says it is on screen ("loaded"), or when the farmer
+# leaves the login page, whichever comes first.
+if not ss.get("engines_started") and ((isinstance(ev, dict) and ev.get("loaded")) or ss.page != "login"):
+    ss.engines_started = True
+if ss.get("engines_started"):
+    ai = ai_engine()
+    kb_engine()
+else:
+    ai = {"ready": False, "error": None}
 
-# ---------------- the 3D farm (always first, so it never reloads) ----------------
+# ---------------- first-load card: logo + "Loading your farm…" ----------------
+# It sits UNDER the farm frame: the farm is see-through until its first picture is drawn, then it
+# fades in and covers this card. So no message is needed to hide it, and it never flashes again.
+_boot_langs = [lang] if ss.lang_chosen else list(LANGS)
+_boot_lines = "".join(f'<span lang="{l}">{t("loading_farm", l)}</span>' for l in _boot_langs)
+st.markdown(f"""
+<style>
+.stApp [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:has(.kg-boot) {{ z-index: 0; height: 0; margin: 0 0 -1rem; }}
+.kg-boot {{ position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; padding: 16px; }}
+.kg-boot-card {{ display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  background: rgba(255,250,240,.78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid rgba(90,60,30,.16); border-radius: 26px; padding: 22px 30px 20px; box-shadow: 0 18px 44px rgba(60,35,10,.18);
+  animation: kgBootIn .5s ease both .15s; }}
+.kg-boot-brand {{ display: flex; align-items: center; gap: 10px; font: 700 22px Poppins, "Noto Sans Devanagari", sans-serif; color: #2b2116; }}
+.kg-boot-brand svg {{ width: 34px; height: 34px; }}
+.kg-boot-sprout {{ width: 56px; height: 56px; overflow: visible; }}
+.kg-boot-sprout .stem {{ stroke-dasharray: 30; stroke-dashoffset: 30; animation: kgStem 2.4s ease-in-out infinite; }}
+.kg-boot-sprout .lf {{ transform-box: fill-box; transform: scale(0); animation: kgLeaf 2.4s ease-in-out infinite; }}
+.kg-boot-sprout .lf.l {{ transform-origin: 100% 100%; }} .kg-boot-sprout .lf.r {{ transform-origin: 0 100%; animation-delay: .15s; }}
+.kg-boot-msg {{ display: flex; flex-direction: column; gap: 2px; font: 500 15px/1.6 Poppins, "Noto Sans Devanagari", sans-serif; color: #5c4a36; }}
+.kg-boot-msg span:lang(hi), .kg-boot-msg span:lang(mr) {{ font-family: "Noto Sans Devanagari", Poppins, sans-serif; }}
+.kg-boot-dots {{ display: flex; gap: 6px; margin-top: 2px; }}
+.kg-boot-dots i {{ width: 7px; height: 7px; border-radius: 50%; background: #2f8f3a; opacity: .25; animation: kgDot 1.2s ease-in-out infinite; }}
+.kg-boot-dots i:nth-child(2) {{ animation-delay: .2s; }} .kg-boot-dots i:nth-child(3) {{ animation-delay: .4s; }}
+@keyframes kgBootIn {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: none; }} }}
+@keyframes kgStem {{ 0% {{ stroke-dashoffset: 30; }} 35%, 85% {{ stroke-dashoffset: 0; }} 100% {{ stroke-dashoffset: 0; opacity: 0; }} }}
+@keyframes kgLeaf {{ 0%, 30% {{ transform: scale(0); }} 50%, 85% {{ transform: scale(1); }} 100% {{ transform: scale(1); opacity: 0; }} }}
+@keyframes kgDot {{ 0%, 100% {{ opacity: .25; transform: translateY(0); }} 50% {{ opacity: 1; transform: translateY(-3px); }} }}
+@media (prefers-color-scheme: dark) {{
+  .kg-boot-card {{ background: rgba(32,24,16,.74); border-color: rgba(255,230,190,.16); }}
+  .kg-boot-brand {{ color: #f7efe2; }} .kg-boot-msg {{ color: #e2d3bd; }}
+}}
+@media (prefers-reduced-motion: reduce) {{
+  .kg-boot-card, .kg-boot-dots i {{ animation: none; }} .kg-boot-dots i {{ opacity: .6; }}
+  .kg-boot-sprout .stem, .kg-boot-sprout .lf {{ animation: none; stroke-dashoffset: 0; transform: none; }}
+}}
+</style>
+<div class="kg-boot" role="status" aria-live="polite">
+  <div class="kg-boot-card">
+    <div class="kg-boot-brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2f8f3a"/><path d="M16 25V13" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M16 15c-5 0-7-3-7-7 5 0 7 3 7 7zM16 18c4.5 0 6.5-2.6 6.5-6.2-4.5 0-6.5 2.6-6.5 6.2z" fill="#c8f08f"/></svg><span lang="{lang if ss.lang_chosen else 'en'}">{t("brand", lang) if ss.lang_chosen else t("brand", "en")}</span></div>
+    <svg class="kg-boot-sprout" viewBox="0 0 56 56" aria-hidden="true">
+      <ellipse cx="28" cy="50" rx="18" ry="4" fill="#7a5236" opacity=".35"/>
+      <path class="stem" d="M28 50 V22" stroke="#2f8f3a" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <path class="lf l" d="M28 30 C20 30 14 25 13 17 C21 17 27 22 28 30 Z" fill="#5fae3f"/>
+      <path class="lf r" d="M28 26 C35 26 41 22 42 14 C34 14 29 19 28 26 Z" fill="#8bc34a"/>
+    </svg>
+    <div class="kg-boot-msg">{_boot_lines}</div>
+    <div class="kg-boot-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+  </div>
+</div>""", unsafe_allow_html=True)
+
+# ---------------- the 3D farm (always right after the card, so it never reloads) ----------------
 farm_scene(ui=i18n.ui_table(), langs=LANGS, lang=lang, chosen=ss.lang_chosen,
            page=ss.page, name=ss.name, ack=ss.last_event, audio=ss.get("farm_audio"),
            key="farm", default=None)
