@@ -4,12 +4,11 @@ Every fact in knowledge/ becomes a short "document". Each document is turned int
 (an embedding) by the multilingual model paraphrase-multilingual-MiniLM-L12-v2, so a question
 in English, Hindi or Marathi finds documents with the same meaning, whatever their language.
 
-The embeddings are saved once in knowledge/index.npz (python build_index.py) and only
-loaded when the app starts. If the knowledge files change, the index is rebuilt automatically.
+The embeddings are saved once in knowledge/index.npz (python build_index.py, on a PC) and committed.
 
-That model needs about 1 GB of memory on top of the leaf AI, which is too much for Streamlit
-Cloud. So warm_up() picks: the local model on a big computer, Gemini embeddings on the cloud
-(saved in knowledge/index_gemini.npz), and keyword search (BM25) meanwhile / without a key.
+That model needs about 1 GB of memory, too much for Streamlit Cloud, so the app does not load it:
+only the farmer's question is embedded, by the same model on the Hugging Face API (kisan_embed.py).
+Keyword search (BM25) is used without HF_TOKEN, or whenever the API fails.
 """
 import hashlib
 import json
@@ -150,15 +149,14 @@ def _fingerprint(docs, model_name=MODEL_NAME):
 
 
 # =====================================================================
-# Three ways to search (see warm_up). The app uses keyword search to stay small in memory:
-#   "local"   : multilingual MiniLM on this computer (best, but needs ~1 GB extra memory)
-#   "gemini"  : Gemini embeddings through the API (tiny memory; needs GEMINI_API_KEY)
-#   "keyword" : simple keyword search (BM25) + farming glossary; always works, used meanwhile
+# Three ways to search (see warm_up):
+#   "hf"      : question embedded by the Hugging Face API, compared with the saved vectors (tiny memory)
+#   "local"   : the same model on this computer (only if asked: ~1 GB extra memory)
+#   "keyword" : simple keyword search (BM25) + farming glossary; always works
 # =====================================================================
-GEMINI_INDEX = KB / "index_gemini.npz"
 STATE = {"backend": "keyword", "status": "starting", "error": None, "progress": "", "memory_mb": None,
          "embed_model": None, "last_search": None}
-_KEY = {"key": None}
+_KEY = {"token": None}
 
 
 def memory_limit_mb():
@@ -209,20 +207,14 @@ def _load_local():
     embed(["warm up"])
 
 
-# ---------- Gemini embeddings (see kisan_embed.py) ----------
-def build_gemini_index(key, log=print):
-    """Embeds every document with Gemini once and saves knowledge/index_gemini.npz. False = not finished."""
-    docs = documents()
-    return kisan_embed.build(docs, _fingerprint(docs, kisan_embed.MODEL), GEMINI_INDEX, key, log=log)
-
-
-def _load_gemini():
-    """Loads the saved vectors. The app never builds them itself."""
-    z = np.load(GEMINI_INDEX)
-    if str(z["fp"]) != _fingerprint(documents(), str(z["model"])):
-        raise RuntimeError("knowledge/index_gemini.npz is out of date: run python build_index.py --gemini")
-    _VEC["gemini"] = z["vecs"].astype(np.float32)
-    STATE["embed_model"] = str(z["model"])
+# ---------- Hugging Face API (see kisan_embed.py) ----------
+def _load_hf():
+    """Loads the saved vectors. The app never builds them in this mode."""
+    z = np.load(INDEX)
+    if str(z["fp"]) != _fingerprint(documents()):
+        raise RuntimeError("knowledge/index.npz is out of date: run python build_index.py")
+    _VEC["hf"] = z["vecs"].astype(np.float32)
+    STATE["embed_model"] = MODEL_NAME
 
 
 # ---------- keyword search (BM25) ----------
@@ -273,9 +265,9 @@ def _keyword_scores(queries):
 
 
 # ---------- choose and load ----------
-def warm_up(key=None, prefer=None):
+def warm_up(token=None, prefer=None):
     """Picks the search method and loads it (slow parts run in the app's background thread)."""
-    _KEY["key"] = key
+    _KEY["token"] = token
     _bm25()
     STATE["memory_mb"] = memory_limit_mb()
     prefer = (prefer or "auto").lower()
@@ -285,10 +277,9 @@ def warm_up(key=None, prefer=None):
             _load_local()
             STATE["backend"], STATE["status"] = "local", "ready"
             return
-        # "auto" uses Gemini embeddings when their saved index is there
-        if key and prefer in ("auto", "gemini") and GEMINI_INDEX.exists():
-            _load_gemini()
-            STATE["backend"], STATE["status"] = "gemini", "ready"
+        if token and prefer in ("auto", "hf") and INDEX.exists():
+            _load_hf()
+            STATE["backend"], STATE["status"] = "hf", "ready"
             return
         STATE["status"] = "ready (keyword search)"
     except Exception as e:
@@ -296,7 +287,7 @@ def warm_up(key=None, prefer=None):
         STATE["backend"], STATE["status"] = "keyword", "ready (keyword search after an error)"
 
 
-MIN_SCORE = {"local": 0.38, "gemini": 0.70, "keyword": 0.18}
+MIN_SCORE = {"local": 0.45, "hf": 0.45, "keyword": 0.18}
 
 
 def search(question, k=6, crop_hint=None, extra_queries=()):
@@ -311,13 +302,13 @@ def search(question, k=6, crop_hint=None, extra_queries=()):
         if backend == "local":
             qs = embed([question, *extra_queries])
             scores = (_VEC["local"] @ qs.T).max(axis=1)
-        elif backend == "gemini":
-            qs = kisan_embed.embed([question, *extra_queries], "query", _KEY["key"], timeout=5)
-            scores = (_VEC["gemini"] @ qs.T).max(axis=1)
+        elif backend == "hf":
+            qs = kisan_embed.embed([question, *extra_queries], MODEL_NAME, _KEY["token"], timeout=5)
+            scores = (_VEC["hf"] @ qs.T).max(axis=1)
         else:
             scores = _keyword_scores([question, *extra_queries])
         STATE["last_search"] = backend
-    except Exception as e:                   # e.g. Gemini quota: keyword search for this question
+    except Exception as e:                   # e.g. API down: keyword search for this question
         STATE["last_search"] = f"keyword (because {backend} failed: {str(e)[:80]})"
         STATE["error"] = f"{type(e).__name__}: {str(e)[:300]}"
         backend = "keyword"

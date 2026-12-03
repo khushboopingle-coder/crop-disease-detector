@@ -200,7 +200,7 @@ def search_backend():
 @st.cache_resource(show_spinner=False)
 def kb_engine():
     """Kisan Mitra's search, once, when the app starts. Keyword search is ready at once; the better
-    search (local model on a big computer, or Gemini embeddings on the cloud) loads in the background."""
+    search (Hugging Face API, or keyword search without HF_TOKEN) loads in the background."""
     box = {"ready": False, "error": None}
 
     def work():
@@ -208,7 +208,7 @@ def kb_engine():
             import kisan_kb
             kisan_kb.documents(); kisan_kb._bm25()
             box["ready"] = True
-            kisan_kb.warm_up(gemini_key()[0], search_backend())
+            kisan_kb.warm_up(secret("HF_TOKEN"), search_backend())
         except Exception as e:
             box["error"] = repr(e)
 
@@ -669,7 +669,8 @@ if ss.page == "ask":
         lines = [f"search backend : {k['backend']}  ({k['status']})",
                  f"memory limit   : {k['memory_mb']} MB",
                  f"last search    : {k['last_search'] or '- (ask a question first)'}",
-                 f"gemini index   : {k['embed_model'] or '-'}  {k['progress']}",
+                 f"meaning index  : {k['embed_model'] or '-'}",
+                 f"HF_TOKEN       : " + ("found" if secret("HF_TOKEN") else "NOT FOUND"),
                  f"search error   : {k['error'] or '-'}",
                  f"GROQ_API_KEY   : " + ("found" if groq_settings()[0] else "NOT FOUND"),
                  f"GROQ_MODEL     : {groq_settings()[1] or '(default) ' + kisan_answer.GROQ_DEFAULT}",
