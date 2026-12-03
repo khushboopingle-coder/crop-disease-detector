@@ -838,18 +838,32 @@ function voiceFor(l){
 const sayLang = () => (mode === 'login' && !chosen) ? cycLang : lang;
 // the 🔊 button always shows: browser voice if there is one, otherwise an MP3 made by the server
 function updateSay(){ document.querySelectorAll('.say').forEach(b => b.classList.remove('off')); }
-let sayPending = null, sayAudio = null;
+let sayPending = null, sayTimer = null, sayReady = null, sayTry = 0;
+const sayAudio = new Audio();   // one player, "unlocked" by the tap so the server's MP3 may play a moment later
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 if (synth) synth.addEventListener ? synth.addEventListener('voiceschanged', updateSay) : (synth.onvoiceschanged = updateSay);
+function sayStop(){ sayTry++; clearTimeout(sayTimer); if (synth) synth.cancel(); sayAudio.pause();
+  sayPending = null; document.querySelectorAll('.say.busy').forEach(b => b.classList.remove('busy')); }
+// no browser voice, or it stayed silent: ask Streamlit for an MP3
+function sayFromServer(b, l){
+  if (!INFO || window.parent === window) return;
+  b.classList.add('busy'); report({say: b.dataset.say, sayLang: l}); sayPending = sentN;
+  sayTimer = setTimeout(() => { sayStop(); b.title = tx('speak_fail', l) || ''; }, 25000);
+}
 document.querySelectorAll('.say').forEach(b => b.addEventListener('click', () => {
   const l = sayLang(), v = voiceFor(l);
-  if (synth) synth.cancel(); if (sayAudio) { sayAudio.pause(); sayAudio = null; }
-  if (!v) {   // no browser voice (often Marathi): ask Streamlit for an MP3
-    if (!INFO || window.parent === window) return;
-    b.classList.add('busy'); report({say: b.dataset.say, sayLang: l}); sayPending = sentN; return;
-  }
+  sayStop();
+  if (sayReady && sayReady.key === b.dataset.say + l) { sayReady = null; sayAudio.play().catch(() => {}); return; }
+  sayReady = null; sayAudio.src = SILENT; sayAudio.play().catch(() => {});
+  if (!v) return sayFromServer(b, l);
   const box = b.closest('.card,.hero');
   const words = b.dataset.say === 'login' ? [tx('login_title', l), tx('login_sub', l)] : [box.querySelector('h1').textContent, box.querySelector('p').textContent];
-  const u = new SpeechSynthesisUtterance(words.join('. ')); u.lang = INFO[l].speech; u.voice = v; synth.speak(u);
+  const u = new SpeechSynthesisUtterance(words.join('. ')); u.lang = INFO[l].speech; u.voice = v;
+  const n = sayTry;
+  const fallback = () => { if (n !== sayTry) return; sayStop(); sayFromServer(b, l); };
+  u.onstart = () => clearTimeout(sayTimer); u.onerror = fallback;
+  sayTimer = setTimeout(fallback, 2000);     // some browsers list a voice that never speaks
+  window.__say = u; synth.speak(u);
 }));
 
 // --- Streamlit sends: ui texts, language info, lang, chosen, page, name ---
@@ -867,8 +881,13 @@ function onArgs(a){
     return;
   }
   if (a.audio && sayPending && a.audio.n === sayPending) {   // the server's MP3 for the 🔊 tap
-    sayPending = null; document.querySelectorAll('.say.busy').forEach(b => b.classList.remove('busy'));
-    if (a.audio.b64) { sayAudio = new Audio('data:audio/mpeg;base64,' + a.audio.b64); sayAudio.play().catch(() => {}); }
+    const b = document.querySelector('.say.busy'), l = sayLang();
+    sayStop();
+    if (a.audio.b64) {
+      sayAudio.src = 'data:audio/mpeg;base64,' + a.audio.b64;
+      // if the browser refuses to play by itself, keep the sound: the next tap plays it
+      sayAudio.play().catch(() => { if (b) sayReady = {key: b.dataset.say + l}; });
+    } else if (b) b.title = tx('speak_fail', l) || '';
   }
   // Streamlit has not caught up with our latest tap yet: this reply is older than what the farm shows, so keep ours.
   if (sentN && a.ack !== sentN) { lastArgs = a; return; }
