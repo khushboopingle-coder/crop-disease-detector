@@ -444,16 +444,10 @@ if ss.page == "ask":
     .kg-shops { margin: 4px 0 8px 18px; padding: 0; } .kg-shops li { margin: 8px 0; color: var(--kg-ink) !important; }
     .kg-about { display: inline-block; background: color-mix(in srgb, var(--kg-green) 15%, transparent); border: 1px solid var(--kg-line);
       border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; color: var(--kg-ink); margin: 4px 0; }
-    [data-testid="stChatInput"] { border-radius: 18px !important; border: 1px solid var(--kg-line) !important; background: var(--kg-glass) !important;
-      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-    [data-testid="stChatInput"] textarea { font-size: 16px !important; color: var(--kg-ink) !important; }
-    [data-testid="stBottomBlockContainer"], [data-testid="stBottom"] > div { background: transparent !important; }
-    /* only the page area scrolls, below the farm's top bar; the chat box sits at the bottom and
-       the messages stop above it, so nothing hides under the bar or under the box */
+    /* only the page area scrolls, below the farm's top bar; so nothing hides under the bar */
     [data-testid="stAppViewContainer"] { height: 100vh; height: 100dvh; overflow: hidden !important; }
     [data-testid="stMain"] { overflow-y: auto !important; overscroll-behavior: contain; }
-    [data-testid="stMainBlockContainer"] { padding-top: 1.6rem !important; padding-bottom: 11rem !important; }
-    [data-testid="stBottomBlockContainer"] { padding-bottom: 1.2rem !important; padding-top: .6rem !important; }
+    [data-testid="stMainBlockContainer"] { padding-top: 1.6rem !important; padding-bottom: 3rem !important; }
     .kg-debug { font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; background: var(--kg-field);
       border: 1px dashed var(--kg-dash); border-radius: 14px; padding: 12px 14px; color: var(--kg-ink) !important; }
     </style>""", unsafe_allow_html=True)
@@ -481,56 +475,29 @@ if ss.page == "ask":
             with st.container(key="chips2"):
                 if st.button(t("chip_disease", lang), key="chip_dis", use_container_width=True):
                     asked, about_leaf = t("chip_disease", lang), True
+        # a recorded question (backup): turn it into text and put it in the box
+        rec = ss.get("voice_rec")
+        if rec is not None and getattr(rec, "file_id", None) != ss.get("rec_done"):
+            ss.rec_done = rec.file_id
+            key, model_name, _ = gemini_key()
+            with st.spinner(t("mic_writing", lang)):
+                words = kisan_answer.transcribe(key, model_name, rec.getvalue(), lang)
+            ss.rec_failed = not words
+            if words:
+                ss.box_fill = {"n": rec.file_id, "text": words}
+        # the question box (with 🎤 inside): nothing is sent until the farmer presses Ask
         mic_val = mic(lang=lang, speech=LANGS[lang]["speech"], label=t("mic_btn", lang), listening=t("mic_listen", lang),
-                      unsupported=t("mic_unsupported", lang), denied=t("mic_denied", lang), again=t("mic_again", lang), missing=t("mic_missing", lang),
-                      key="mic", default=None)
+                      unsupported=t("mic_unsupported", lang), denied=t("mic_denied", lang), again=t("mic_again", lang),
+                      missing=t("mic_missing", lang), placeholder=t("chat_ph", lang), ask=t("ask_btn", lang),
+                      fill=ss.get("box_fill"), key="mic", default=None)
         if isinstance(mic_val, dict) and mic_val.get("n") and mic_val["n"] != ss.get("mic_done"):
             ss.mic_done = mic_val["n"]
             asked = mic_val.get("text")
-
-        # 📍 where to buy near me (OpenStreetMap)
-        geo_val = geo(lang=lang, label=t("buy_btn", lang), wait=t("loc_wait", lang), denied=t("loc_denied", lang),
-                      failed=t("loc_failed", lang), nogeo=t("loc_failed", lang), key="geo", default=None)
-        if isinstance(geo_val, dict) and geo_val.get("n") and geo_val["n"] != ss.get("geo_done") and "lat" in geo_val:
-            ss.geo_done = geo_val["n"]
-            import kisan_shops
-            lat, lon = float(geo_val["lat"]), float(geo_val["lon"])
-            busy = st.empty()
-            busy.markdown(loader(t("buy_searching", lang)), unsafe_allow_html=True)
-            try:
-                ss.buy = kisan_shops.where_to_buy(lat, lon)
-            except Exception:
-                ss.buy = {"error": True, "maps": kisan_shops.maps_search_link(lat, lon),
-                          "kvk_maps": kisan_shops.kvk_search_link(lat, lon), "shops": [], "kvk": []}
-            busy.empty()
-        if ss.get("buy"):
-            b = ss.buy
-            esc = _html.escape
-            link = lambda url, text: f'<a href="{esc(url)}" target="_blank" rel="noopener">{esc(text)}</a>'
-            rows = ""
-            if b.get("error"):
-                rows += f'<p class="kg-note kg-err">{t("buy_err", lang)}</p>'
-            elif b["shops"]:
-                rows += f'<p class="kg-label">{t("buy_title", lang)}</p><ol class="kg-shops">'
-                for sp in b["shops"]:
-                    extra = " · ".join(x for x in (esc(sp["addr"]), esc(sp["phone"])) if x)
-                    rows += (f'<li><b>{esc(sp["name"])}</b> — {sp["km"]} km'
-                             + (f'<br><span class="kg-note">{extra}</span>' if extra else "")
-                             + f'<br>{link(sp["maps"], t("map_link", lang))}</li>')
-                rows += "</ol>"
-            else:
-                rows += f'<p class="kg-note">{t("buy_none", lang)}</p>'
-                if b["kvk"]:
-                    rows += f'<p class="kg-label">{t("kvk_title", lang)}</p><ol class="kg-shops">'
-                    for kv in b["kvk"]:
-                        rows += f'<li><b>{esc(kv["name"])}</b> — {kv["km"]} km<br>{link(kv["maps"], t("map_link", lang))}</li>'
-                    rows += "</ol>"
-                else:
-                    rows += f'<p>{link(b["kvk_maps"], "🏛️ " + t("kvk_search", lang))}</p>'
-            rows += (f'<p>{link(b["maps"], "🗺️ " + t("buy_more", lang))}</p>'
-                     f'<p class="kg-note">☎️ {t("buy_kcc", lang, kcc="1800-180-1551")}</p>'
-                     f'<p class="kg-note" style="font-size:12px">{t("buy_note", lang)}</p>')
-            st.markdown(f'<div class="kg-buy">{rows}</div>', unsafe_allow_html=True)
+            ss.box_fill = None
+        with st.expander("⏺ " + t("mic_backup", lang)):
+            st.audio_input(t("mic_backup", lang), key="voice_rec", label_visibility="collapsed")
+            if ss.get("rec_failed"):
+                st.markdown(f'<p class="kg-note kg-err">{t("mic_again", lang)}</p>', unsafe_allow_html=True)
         if not kb["ready"]:
             if kb["error"]:
                 st.markdown(f'<p class="kg-note kg-err">{t("kb_error", lang)}</p>', unsafe_allow_html=True)
@@ -543,8 +510,9 @@ if ss.page == "ask":
                         st.rerun()
                 wait_for_kb()
 
-    typed = st.chat_input(t("chat_ph", lang), key="chat_box")
-    question = (typed or asked or "").strip()
+    answers = st.container()      # newest answer first, right under the question box
+
+    question = (asked or "").strip()
 
     def show(i, msg):
         if msg["role"] == "user":
@@ -563,32 +531,74 @@ if ss.page == "ask":
             spoken = _re.sub(r"\[\d+\]|\*\*|⚠️|#", "", msg["text"])
             speak_button(spoken, key=f"speak_chat_{i}", speak_lang=msg.get("lang", lang))
 
-    for i, msg in enumerate(ss.chat):
-        show(i, msg)
-
-    if question:
-        if not kb["ready"]:
+    with answers:
+        busy = st.empty()
+        if question and not kb["ready"]:      # keep the words in the box until Kisan Mitra is ready
             st.markdown(f'<p class="kg-note">{t("kb_loading", lang)}</p>', unsafe_allow_html=True)
-        else:
-            ss.chat.append({"role": "user", "text": question[:500]})
-            show(len(ss.chat) - 1, ss.chat[-1])
-            busy = st.empty()
+            ss.box_fill = {"n": ss.get("mic_done") or question, "text": question[:500]}
+        elif question:
             busy.markdown(loader(t("chat_thinking", lang)), unsafe_allow_html=True)
             key, model_name, _ = gemini_key()
-            history = [(m["role"], m["text"]) for m in ss.chat[:-1]]
+            groq_key, groq_model = groq_settings()
+            history = [(m["role"], m["text"]) for m in ss.chat]
             # the checked leaf is used ONLY for "Ask about this disease" (or "this disease" in the question);
             # every other question is searched on its own words
             this_dis = _re.search(r"this (disease|leaf|problem)|इस (रोग|बीमारी)|या रोग|ह्या रोग|हा रोग", question, _re.I)
             use_dis = ss.chat_disease if (about_leaf or this_dis) else None
-            res = kisan_answer.answer(question, ui_lang=lang, key=key, model=model_name,
-                                      disease_cls=use_dis, history=history,
-                                      groq_key=groq_settings()[0], groq_model=groq_settings()[1])
+            res = kisan_answer.answer(question, ui_lang=lang, key=key, model=model_name, disease_cls=use_dis,
+                                      history=history, groq_key=groq_key, groq_model=groq_model)
             busy.empty()
             ss.last_debug = {"question": question, "disease_used": use_dis, "mode": res["mode"],
                              "ai_reason": res.get("ai_reason"), "matches": res.get("matches", [])}
-            ss.chat.append({"role": "bot", "text": res["text"], "sources": res["sources"], "lang": res["lang"]})
-            show(len(ss.chat) - 1, ss.chat[-1])
+            ss.chat += [{"role": "user", "text": question[:500]},
+                        {"role": "bot", "text": res["text"], "sources": res["sources"], "lang": res["lang"]}]
+        for i in range(len(ss.chat) - 2, -1, -2):    # question + answer pairs, newest on top
+            show(i, ss.chat[i])
+            show(i + 1, ss.chat[i + 1])
 
+    # 📍 where to buy near me (OpenStreetMap)
+    geo_val = geo(lang=lang, label=t("buy_btn", lang), wait=t("loc_wait", lang), denied=t("loc_denied", lang),
+                  failed=t("loc_failed", lang), nogeo=t("loc_failed", lang), key="geo", default=None)
+    if isinstance(geo_val, dict) and geo_val.get("n") and geo_val["n"] != ss.get("geo_done") and "lat" in geo_val:
+        ss.geo_done = geo_val["n"]
+        import kisan_shops
+        lat, lon = float(geo_val["lat"]), float(geo_val["lon"])
+        busy = st.empty()
+        busy.markdown(loader(t("buy_searching", lang)), unsafe_allow_html=True)
+        try:
+            ss.buy = kisan_shops.where_to_buy(lat, lon)
+        except Exception:
+            ss.buy = {"error": True, "maps": kisan_shops.maps_search_link(lat, lon),
+                      "kvk_maps": kisan_shops.kvk_search_link(lat, lon), "shops": [], "kvk": []}
+        busy.empty()
+    if ss.get("buy"):
+        b = ss.buy
+        esc = _html.escape
+        link = lambda url, text: f'<a href="{esc(url)}" target="_blank" rel="noopener">{esc(text)}</a>'
+        rows = ""
+        if b.get("error"):
+            rows += f'<p class="kg-note kg-err">{t("buy_err", lang)}</p>'
+        elif b["shops"]:
+            rows += f'<p class="kg-label">{t("buy_title", lang)}</p><ol class="kg-shops">'
+            for sp in b["shops"]:
+                extra = " · ".join(x for x in (esc(sp["addr"]), esc(sp["phone"])) if x)
+                rows += (f'<li><b>{esc(sp["name"])}</b> — {sp["km"]} km'
+                         + (f'<br><span class="kg-note">{extra}</span>' if extra else "")
+                         + f'<br>{link(sp["maps"], t("map_link", lang))}</li>')
+            rows += "</ol>"
+        else:
+            rows += f'<p class="kg-note">{t("buy_none", lang)}</p>'
+            if b["kvk"]:
+                rows += f'<p class="kg-label">{t("kvk_title", lang)}</p><ol class="kg-shops">'
+                for kv in b["kvk"]:
+                    rows += f'<li><b>{esc(kv["name"])}</b> — {kv["km"]} km<br>{link(kv["maps"], t("map_link", lang))}</li>'
+                rows += "</ol>"
+            else:
+                rows += f'<p>{link(b["kvk_maps"], "🏛️ " + t("kvk_search", lang))}</p>'
+        rows += (f'<p>{link(b["maps"], "🗺️ " + t("buy_more", lang))}</p>'
+                 f'<p class="kg-note">☎️ {t("buy_kcc", lang, kcc="1800-180-1551")}</p>'
+                 f'<p class="kg-note" style="font-size:12px">{t("buy_note", lang)}</p>')
+        st.markdown(f'<div class="kg-buy">{rows}</div>', unsafe_allow_html=True)
     if ss.chat:
         st.button("↺ " + t("chat_new", lang), key="new_chat", on_click=lambda: ss.update(chat=[]))
 
