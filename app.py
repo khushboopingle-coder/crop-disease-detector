@@ -667,7 +667,7 @@ if ss.page == "ask":
         key, model_name, where = gemini_key()
         k = kisan_kb.STATE
         lines = [f"search backend : {k['backend']}  ({k['status']})",
-                 f"memory limit   : {k['memory_mb']} MB   (local model needs about 3000)",
+                 f"memory limit   : {k['memory_mb']} MB",
                  f"gemini index   : {k['embed_model'] or '-'}  {k['progress']}",
                  f"search error   : {k['error'] or '-'}",
                  f"GROQ_API_KEY   : " + ("found" if groq_settings()[0] else "NOT FOUND"),
@@ -719,6 +719,7 @@ if source:
     from PIL import Image, ImageOps          # small and quick; the heavy AI libraries load in the background
     try:
         image = ImageOps.exif_transpose(Image.open(source)).convert('RGB')     # phone photos: turn upright
+        image.thumbnail((1024, 1024))      # a 12-megapixel phone photo would cost a lot of memory
     except Exception:
         st.markdown(f'<p class="kg-note kg-err">{t("err_read_image", lang)}</p>', unsafe_allow_html=True)
 
@@ -760,12 +761,10 @@ if image is not None and ai["ready"]:
             f'<div class="r"><span>{i18n.label(c, lang)}</span><span>{p:.1f}%</span></div>'
             f'<div class="kg-bar sm"><i style="width:{p:.1f}%"></i></div>' for c, p in res["top3"])
 
-        if used_field:
-            # The field model never saw 10 of the classes, so it cannot recognise them. Name the ones for
-            # this crop; when it is unsure (or the crop has none) mention all of them.
-            missing = [c for c in core.NOT_IN_FIELD if c.split("___")[0] == pred.split("___")[0]]
-            if not missing or conf < 50:
-                missing = core.NOT_IN_FIELD
+        if used_field and conf < 60:      # only when the field model is unsure
+            # It never saw 10 of the 38 classes and cannot recognise them (or tell that a crop is new to it):
+            # a weak score is the only sign, so name all ten then.
+            missing = core.NOT_IN_FIELD
             names = " · ".join(i18n.label(c, lang) for c in missing)
             st.markdown(f'<p class="kg-note"><b>{t("not_covered", lang)}</b><br>{names}</p>', unsafe_allow_html=True)
             st.button("🔬 " + t("check_normal", lang), key="to_normal", on_click=lambda: ss.update(field_mode=False))
@@ -803,7 +802,6 @@ if st.query_params.get("debug") == "1" and ai["ready"]:
     with st.expander("🛠 debug", expanded=True):
         st.text(f"image model in memory : {ai['core'].loaded() or '- (none yet)'}\n"
                 f"app memory now / peak : {now} / {peak} MB\n"
-                f"field model weights   : {'stored in half precision (small server)' if ai['core'].SMALL_SERVER else 'full precision'}\n"
                 f"last model error      : {ss.get('model_error', '-')}")
 
 # ---------- 3. quieter sections: how it works, supported crops ----------

@@ -149,7 +149,7 @@ def _fingerprint(docs, model_name=MODEL_NAME):
 
 
 # =====================================================================
-# Three ways to search, picked automatically (see warm_up):
+# Three ways to search (see warm_up). The app uses keyword search to stay small in memory:
 #   "local"   : multilingual MiniLM on this computer (best, but needs ~1 GB extra memory)
 #   "gemini"  : Gemini embeddings through the API (tiny memory; needs GEMINI_API_KEY)
 #   "keyword" : simple keyword search (BM25) + farming glossary; always works, used meanwhile
@@ -320,18 +320,18 @@ def warm_up(key=None, prefer=None):
     _bm25()
     STATE["memory_mb"] = memory_limit_mb()
     prefer = (prefer or "auto").lower()
-    want_local = prefer == "local" or (prefer == "auto" and (STATE["memory_mb"] or 0) >= 3000)
     try:
-        if want_local:
+        if prefer == "local":          # only when asked: the model needs several hundred MB
             STATE["status"] = "loading local multilingual model"
             _load_local()
             STATE["backend"], STATE["status"] = "local", "ready"
             return
-        if key and prefer in ("auto", "gemini"):
+        # "auto" uses Gemini embeddings only if their index is already built (never builds it by itself)
+        if key and (prefer == "gemini" or (prefer == "auto" and GEMINI_INDEX.exists())):
             _load_gemini(key)
             STATE["backend"], STATE["status"] = "gemini", "ready"
             return
-        STATE["status"] = "ready (keyword search: " + ("no API key" if not key else "chosen") + ")"
+        STATE["status"] = "ready (keyword search)"
     except Exception as e:
         STATE["error"] = f"{type(e).__name__}: {str(e)[:300]}"
         STATE["backend"], STATE["status"] = "keyword", "ready (keyword search after an error)"
