@@ -17,12 +17,12 @@
 ## 🚀 Live Demo
 
 <p align="center">
-  <a href="https://crop-disease-detector-ai.streamlit.app/">
+  <a href="https://krushi-guard.streamlit.app">
     <img src="https://img.shields.io/badge/🌿%20Try%20Krushi%20Guard%20Live-Click%20Here-brightgreen?style=for-the-badge" />
   </a>
 </p>
 
-👉 **[https://crop-disease-detector-ai.streamlit.app/](https://crop-disease-detector-ai.streamlit.app/)**
+👉 **[https://krushi-guard.streamlit.app](https://krushi-guard.streamlit.app)**
 
 > No installation needed — just open the link and upload a leaf photo!
 
@@ -137,7 +137,7 @@ adapter: [real_world_test/krushi-guard-plantdoc-lora/](real_world_test/krushi-gu
 ## 📁 Project Structure
 
 ```
-crop-disease-detector/
+krushi-guard/
 │
 ├── app.py                        # Streamlit web app
 ├── class_names.json              # 38 disease class labels
