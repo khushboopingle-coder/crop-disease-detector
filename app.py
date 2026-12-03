@@ -208,7 +208,7 @@ def kb_engine():
             import kisan_kb
             kisan_kb.documents(); kisan_kb._bm25()
             box["ready"] = True
-            kisan_kb.warm_up(secret("EMBED_SPACE"), search_backend())
+            kisan_kb.warm_up(secret("EMBED_SPACE"), search_backend(), secret("HF_TOKEN"))
         except Exception as e:
             box["error"] = repr(e)
 
@@ -671,6 +671,7 @@ if ss.page == "ask":
                  f"last search    : {k['last_search'] or '- (ask a question first)'}",
                  f"meaning index  : {k['embed_model'] or '-'}",
                  f"EMBED_SPACE    : {secret('EMBED_SPACE') or 'NOT SET'}",
+                 f"HF_TOKEN       : " + ("found" if secret("HF_TOKEN") else "not set (small anonymous GPU quota)"),
                  f"search error   : {k['error'] or '-'}",
                  f"GROQ_API_KEY   : " + ("found" if groq_settings()[0] else "NOT FOUND"),
                  f"GROQ_MODEL     : {groq_settings()[1] or '(default) ' + kisan_answer.GROQ_DEFAULT}",

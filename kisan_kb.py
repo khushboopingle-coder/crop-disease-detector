@@ -156,7 +156,7 @@ def _fingerprint(docs, model_name=MODEL_NAME):
 # =====================================================================
 STATE = {"backend": "keyword", "status": "starting", "error": None, "progress": "", "memory_mb": None,
          "embed_model": None, "last_search": None}
-_SPACE = {"name": None}
+_SPACE = {"name": None, "token": None}
 
 
 def memory_limit_mb():
@@ -265,9 +265,9 @@ def _keyword_scores(queries):
 
 
 # ---------- choose and load ----------
-def warm_up(space=None, prefer=None):
+def warm_up(space=None, prefer=None, token=None):
     """Picks the search method and loads it (slow parts run in the app's background thread)."""
-    _SPACE["name"] = space
+    _SPACE.update(name=space, token=token)
     _bm25()
     STATE["memory_mb"] = memory_limit_mb()
     prefer = (prefer or "auto").lower()
@@ -281,7 +281,7 @@ def warm_up(space=None, prefer=None):
             _load_space()
             STATE["backend"], STATE["status"] = "space", "ready"
             try:                       # wake the Space now, before the first farmer asks
-                kisan_embed.embed(["warm up"], space, timeout=60)
+                kisan_embed.embed(["warm up"], space, token, timeout=60)
             except Exception as e:
                 STATE["error"] = f"{type(e).__name__}: {str(e)[:300]}"
             return
@@ -307,7 +307,7 @@ def search(question, k=6, crop_hint=None, extra_queries=()):
             qs = embed([question, *extra_queries])
             scores = (_VEC["local"] @ qs.T).max(axis=1)
         elif backend == "space":
-            qs = kisan_embed.embed([question, *extra_queries], _SPACE["name"], timeout=8)
+            qs = kisan_embed.embed([question, *extra_queries], _SPACE["name"], _SPACE["token"], timeout=8)
             scores = (_VEC["space"] @ qs.T).max(axis=1)
         else:
             scores = _keyword_scores([question, *extra_queries])
