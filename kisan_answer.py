@@ -13,6 +13,7 @@ from pathlib import Path
 import requests
 
 import kisan_kb
+import kisan_web
 from i18n import t
 
 HERE = Path(__file__).parent
@@ -199,20 +200,19 @@ def _write(ai, system, prompt, **kw):
     raise error
 
 
-def _to_english(ai, question):
-    """Short English version of a Hindi/Marathi question, used only to search better."""
-    try:
-        return _write(ai, "Translate the farmer's question to simple English. Farm words: करपा / झुलसा = blight, भुरी = powdery mildew, तांबेरा / रतुआ = rust, मावा = aphids. Reply with the translation only.",
-                         question, temperature=0, max_tokens=1024)
-    except AIError:
-        return None
-
-
 SYSTEM = """You are Kisan Mitra, a friendly farming assistant for small farmers in Maharashtra, India.
 Rules:
-1. Answer ONLY with facts from the numbered CONTEXT. Do not use outside knowledge. If the CONTEXT does not
-   answer the question, say clearly that you do not have this information and suggest calling the
-   Kisan Call Centre at 1800-180-1551 (free). Do not guess.
+1. Take farming facts ONLY from the numbered CONTEXT. Do not use outside knowledge and do not guess.
+   Use the earlier conversation to understand what the farmer means ("it", "my crop", a crop named before).
+   - If the question is vague (crop or symptom unclear), never refuse. First give the general advice the
+     CONTEXT does support (if any; but do not tell the farmer to spray anything until the cause is clear), then ask exactly ONE short follow-up question with 2 or 3 options in
+     plain words, for example "Which do you see on the apple leaves: dark scaly spots (scab), brown rings
+     or rotting fruit (black rot), or orange spots (cedar rust)?" Take the options from the CONTEXT or from
+     KNOWN DISEASES. If the crop is unknown, ask which crop. When the symptom is still unclear (e.g. only
+     "yellow leaves"), your answer MUST end with that question about what exactly they see (where on the
+     plant, spots or whole leaf, insects) and must NOT mention the Call Centre.
+   - If the question is clear but the CONTEXT does not answer it (for example it only has a shop or phone contact), reply with exactly: NEED_WEB
+   - Suggest the Kisan Call Centre (1800-180-1551, free) only when you really cannot help.
 2. Write in {lang_name}, the same language as the question. Use very simple, everyday words a farmer
    uses; short sentences; at most 6 short points or 120 words. Use digits 0-9.
 3. Pesticides, fungicides, insecticides, herbicides or any medicine/spray: name only the product TYPE or
@@ -252,6 +252,69 @@ def transcribe(key, model_pref, audio, lang, mime="audio/wav"):
     return None
 
 
+# ---------------- conversation memory ----------------
+REWRITE = """You read a farmer's chat. Reply with ONLY this JSON:
+{"query": "<the farmer's latest need as one complete English search question, filling in the crop and problem
+from earlier messages>", "crop": "<crop in English, or empty>", "vague": <true if the crop or the symptom is
+still too unclear to give one specific answer, else false>}
+Farm words: करपा / झुलसा = blight, भुरी = powdery mildew, तांबेरा / रतुआ = rust, मावा = aphids."""
+
+
+def _understand(ai, question, past):
+    try:
+        raw = _write(ai, REWRITE, f"Earlier conversation:\n{past or '-'}\n\nFarmer's latest message: {question}",
+                     temperature=0, max_tokens=1024)
+        d = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        return str(d.get("query") or "")[:300], str(d.get("crop") or "").lower(), bool(d.get("vague"))
+    except (AIError, AttributeError, ValueError):
+        return "", "", False
+
+
+def _crop_diseases(crop):
+    """Our disease notes for one crop (not the "healthy" entries)."""
+    key = kisan_kb.crop_of(crop) if crop else None
+    if not key:
+        return []
+    return [d for d in kisan_kb.documents() if d["kind"] == "disease" and d.get("crop") == key
+            and "healthy" not in d["cls"].lower()]
+
+
+# ---------------- web search ----------------
+WEB_SYSTEM = """You are Kisan Mitra, helping small farmers in India. Search the web and prefer these trusted sources:
+{sites}, Krishi Vigyan Kendra (KVK) and agricultural university sites. Do not use shopping sites, forums or blogs.
+Write in {lang_name}, very simple words, short points, at most 120 words. Give no brand names and no pesticide
+dose or mixing amount; say "follow the dose on the label" and "ask your KVK". Never recommend a pesticide banned
+in India: {banned}."""
+
+
+def _from_web(query, question, lang, ai, tavily_key):
+    """Answer from trusted web pages, or None."""
+    system = WEB_SYSTEM.format(sites=", ".join(kisan_web.SITES), lang_name=LANG_NAME[lang], banned=BANNED_NAMES)
+    prompt = f"Farmer's question (India): {query}\nAnswer in {LANG_NAME[lang]}."
+    text, sources = "", []
+    if ai["key"]:
+        try:
+            client = _client(ai["key"])
+            model = models_to_try(client, ai["key"], ai["model"])[0]
+            text, sources = kisan_web.gemini_search(client, model, prompt, system)
+        except Exception as e:
+            LAST.update(reason=why(e), detail=f"web search: {str(e)[:300]}")
+    if not (text and sources) and tavily_key:
+        try:
+            sources = kisan_web.tavily_search(tavily_key, query)
+            if sources:
+                pages = "\n\n".join(f"{s['title']} ({s['site']}): {s['text']}" for s in sources)
+                text = _write(ai, system + "\nUse ONLY the web pages given.", f"{pages}\n\n{prompt}")
+        except Exception as e:
+            text = ""
+            LAST.update(reason=why(e), detail=f"Tavily: {type(e).__name__}")
+    if not (text and sources):
+        return None
+    text, blocked = make_safe(re.sub(r"\s*\[[\d, ]+\]", "", text), question, lang)
+    return {"text": text, "lang": lang, "sources": [], "mode": "web", "ai_reason": None,
+            "web": [] if blocked else [{k: s[k] for k in ("url", "site", "title")} for s in sources[:4]]}
+
+
 # ---------------- safety ----------------
 def mentions_banned(text):
     low = text.lower()
@@ -275,7 +338,7 @@ def make_safe(answer, question, lang):
 
 # ---------------- main entry ----------------
 def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, history=(),
-           groq_key=None, groq_model=None):
+           groq_key=None, groq_model=None, tavily_key=None):
     """Returns dict: text, lang, sources (list of {n, title, kind}), mode ('ai' | 'facts' | 'none'),
     ai_reason (why AI writing was off, or None) and matches (top search results, for ?debug=1).
     disease_cls: ONLY when the farmer asked about the leaf they just checked ("Ask about this disease")."""
@@ -287,10 +350,11 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
     ai = {"groq_key": groq_key, "groq_model": groq_model, "key": key, "model": model}
     has_ai = bool(groq_key or key)
     reason = None if has_ai else "key_missing"
-    if has_ai and lang != "en":
-        en = _to_english(ai, question)
-        if en:
-            extra.append(en)
+    # the last few messages give the meaning of "it", "what should I use", "it's cotton" ...
+    past = "\n".join(f"{'Farmer' if r == 'user' else 'Kisan Mitra'}: {m[:400]}" for r, m in list(history)[-4:])
+    query, crop, vague = _understand(ai, question, past) if has_ai else ("", "", False)
+    if query:
+        extra.append(query)
     if disease_cls:      # "Ask about this disease": search with the disease name too
         extra.append(kisan_kb.documents_by_id().get(f"disease:{disease_cls}", {}).get("title", ""))
     docs = kisan_kb.search(question, k=6, crop_hint=disease_cls, extra_queries=[q for q in extra if q])
@@ -301,19 +365,41 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
         own = kisan_kb.documents_by_id().get(f"disease:{disease_cls}")
         if own and own["id"] not in {d["id"] for d in good}:
             good.insert(0, dict(own, score=1.0))
-    if not good:
+    diseases = _crop_diseases(crop)
+    if vague and diseases:        # "fungus on apple": give the AI all our apple diseases to ask about
+        fungal = [d for d in diseases if d["id"] not in {g["id"] for g in good}]
+        good = [g for g in good if g["kind"] == "disease"][:3] + fungal[:6] + [g for g in good if g["kind"] != "disease"][:2]
+
+    def web():
+        return None if vague else _from_web(query or question, question, lang, ai, tavily_key)
+
+    if not good:                  # nothing close in our notes: try the web, else ask a follow-up
+        found = web()
+        if found:
+            return dict(found, matches=matches)
+    if not good and not has_ai:
         return {"text": t("kb_not_found", lang, kcc=KCC_NO), "lang": lang, "sources": [], "mode": "none",
                 "ai_reason": reason, "matches": matches}
 
     if has_ai:
-        past = "\n".join(f"{'Farmer' if r == 'user' else 'Kisan Mitra'}: {m[:300]}" for r, m in list(history)[-4:])
         disease_note = (f"The farmer just photographed a leaf and the app found: {kisan_kb.documents_by_id()[f'disease:{disease_cls}']['title']}.\n"
                         if disease_cls and f"disease:{disease_cls}" in kisan_kb.documents_by_id() else "")
-        prompt = (f"CONTEXT:\n{_context_block(good)}\n\n{disease_note}"
+        known = ", ".join(d["title"] for d in diseases)
+        prompt = (f"CONTEXT:\n{_context_block(good) or '(nothing found)'}\n\n{disease_note}"
+                  + (f"KNOWN DISEASES of this crop: {known}\n\n" if known else "")
+                  + (f"The farmer means: {query}\n" if query else "")
                   + (f"Earlier conversation:\n{past}\n\n" if past else "")
                   + f"Farmer's question ({LANG_NAME[lang]}): {question}")
         try:
-            text = _write(ai, SYSTEM.format(lang_name=LANG_NAME[lang], banned=BANNED_NAMES), prompt)
+            system = SYSTEM.format(lang_name=LANG_NAME[lang], banned=BANNED_NAMES)
+            text = _write(ai, system, prompt)
+            if "NEED_WEB" in text:
+                found = web() if good else None
+                if found:
+                    return dict(found, matches=matches)
+                text = _write(ai, system, prompt + "\n\nNothing else was found. Do not reply NEED_WEB: say briefly "
+                              "what you can, and ask ONE follow-up question with options.")
+                text = text.replace("NEED_WEB", "").strip() or t("kb_not_found", lang, kcc=KCC_NO)
             text = re.sub(r"\s*\[(\d+(?:\s*,\s*\d+)*)\]", lambda m: " " + "".join(f"[{x.strip()}]" for x in m.group(1).split(",")), text)
             cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(good)})
             text, blocked = make_safe(text, question, lang)
@@ -325,6 +411,9 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
             LAST.update(reason=reason, detail=getattr(e, "detail", None) or str(e)[:400])
 
     # No AI available: show the closest facts we found (our own disease / crop notes first)
+    if not good:
+        return {"text": t("kb_not_found", lang, kcc=KCC_NO), "lang": lang, "sources": [], "mode": "none",
+                "ai_reason": reason, "matches": matches}
     top = good[0]["score"]                  # our own notes first, but only if they match about as well
     best = sorted(good, key=lambda d: (d["kind"] == "kcc" or d["score"] < top - 0.06, -d["score"]))[:2]
     parts = []

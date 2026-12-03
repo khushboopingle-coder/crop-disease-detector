@@ -9,6 +9,7 @@
 html,body{margin:0;background:transparent;overflow:hidden;font:15px Poppins,"Noto Sans Devanagari",sans-serif}
 #box{margin:4px;border:1px solid rgba(120,85,45,.35);border-radius:18px;background:#fffaf0;padding:10px}
 #box:focus-within{border-color:#2f8f3a}
+@media(max-width:480px){.row{gap:6px}button{padding:4px 11px!important;font-size:13px!important}textarea{min-height:40px!important}}
 textarea{display:block;width:100%;box-sizing:border-box;border:0;outline:0;resize:none;background:transparent;color:#2b2016;
   font:500 16px/1.6 Poppins,"Noto Sans Devanagari",sans-serif;min-height:56px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
@@ -30,6 +31,7 @@ button.on{background:#c0533a;color:#fff;animation:pulse 1.2s ease-in-out infinit
   <div class="row">
     <button id="b" type="button"><span aria-hidden="true">🎤</span><span id="t">Speak</span></button>
     <button id="g" type="button"><span aria-hidden="true">📍</span><span id="gt">Shops near me</span></button>
+    <button id="clip" type="button">📎</button><input id="file" type="file" accept=".mp3,.m4a,.wav,.ogg,.opus,audio/*" hidden>
     <button id="ask" type="button">Ask</button>
   </div>
 </div>
@@ -49,14 +51,14 @@ function setNoMic(v){ if (v === noMic) return; noMic = v; toApp({}); }
 async function lookForMic(){
   try { setNoMic(!(await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'audioinput')); }
   catch (e) { setNoMic(true); }
-  if (noMic) say(A.missing); else if (msg.textContent === A.missing) say('');
+  if (!noMic && msg.textContent === A.missing) say('');
 }
 function send(){
   const text = q.value.trim();
   if (!text) { q.focus(); return; }
   if (listening && rec) rec.abort();
   toApp({text});
-  q.value = ''; say(noMic ? A.missing : '');
+  q.value = ''; say('');
 }
 ask.addEventListener('click', send);
 q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
@@ -71,7 +73,7 @@ b.addEventListener('click', async () => {
   if (listening && rec) { rec.stop(); return; }
   say('');
   await lookForMic();
-  if (noMic) return;
+  if (noMic) return say(A.missing);
   // asking for the microphone straight from the tap is what makes the browser show its permission question
   try {
     if (!navigator.mediaDevices) throw new DOMException('', 'NotFoundError');
@@ -93,9 +95,20 @@ g.addEventListener('click', () => {
   if (!navigator.geolocation) return say(A.locFailed);
   g.classList.add('busy'); say(A.locWait);
   navigator.geolocation.getCurrentPosition(
-    p => { g.classList.remove('busy'); say(noMic ? A.missing : ''); toApp({lat: p.coords.latitude, lon: p.coords.longitude}); },
+    p => { g.classList.remove('busy'); say(''); toApp({lat: p.coords.latitude, lon: p.coords.longitude}); },
     e => { g.classList.remove('busy'); say(e.code === 1 ? A.locDenied : A.locFailed); },
     {enableHighAccuracy: false, timeout: 20000, maximumAge: 600000});
+});
+// 📎 a voice note file (for example from WhatsApp): the app turns it into text and fills the box
+const clip = document.getElementById('clip'), file = document.getElementById('file');
+clip.addEventListener('click', () => file.click());
+file.addEventListener('change', () => {
+  const f = file.files[0]; file.value = '';
+  if (!f) return;
+  if (f.size > 10 * 1024 * 1024) return say(A.tooBig);
+  const r = new FileReader();
+  r.onload = () => toApp({audio: r.result.split(',')[1], ext: f.name.split('.').pop().toLowerCase()});
+  r.readAsDataURL(f);
 });
 let looked = false;
 if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', lookForMic);
@@ -109,6 +122,7 @@ window.addEventListener('message', e => {
   ask.textContent = A.ask || 'Ask';
   if (A.fill && A.fill.n !== lastFill) { lastFill = A.fill.n; q.value = A.fill.text; }
   document.getElementById('gt').textContent = A.shops || 'Shops near me';
+  clip.title = A.attach || ''; clip.setAttribute('aria-label', A.attach || 'Upload a voice note');
   label(); size();
   if (!looked) { looked = true; lookForMic(); }
 });
