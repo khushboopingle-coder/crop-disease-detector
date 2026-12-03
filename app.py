@@ -135,9 +135,8 @@ def ai_engine():
 
     def work():
         try:
-            import model_core                      # torch etc. (slow) — model code unchanged
-            box["model"], box["class_names"] = model_core.load_model()
-            box["core"] = model_core
+            import image_models                    # torch etc. (slow). No model is loaded yet:
+            box["core"] = image_models             # that happens when the first photo is checked
             box["ready"] = True
         except Exception as e:                     # e.g. best_model.pth missing
             box["error"] = repr(e)
@@ -335,17 +334,15 @@ st.markdown("""
   padding: 22px !important; min-height: 96px; justify-content: center;
 }
 [data-testid="stFileUploaderDropzone"] button[data-testid="stBaseButton-secondary"],
-.st-key-open_camera button, .st-key-go_check button, [data-testid="stCameraInputButton"] {
+.st-key-open_camera button, .st-key-go_check button, .st-key-to_normal button, .st-key-to_normal_err button, [data-testid="stCameraInputButton"] {
   background: var(--kg-green) !important; color: #fff !important; border: 0 !important; border-radius: 14px !important;
   min-height: 48px; padding: 0 22px !important; box-shadow: 0 6px 16px rgba(47,143,58,.28);
 }
-.st-key-open_camera button p, .st-key-go_check button p { color: #fff !important; font-weight: 600; }
+.st-key-open_camera button p, .st-key-go_check button p, .st-key-to_normal button p, .st-key-to_normal_err button p { color: #fff !important; font-weight: 600; }
 .st-key-ask_disease button { background: var(--kg-field) !important; border: 1px solid var(--kg-line) !important; border-radius: 999px !important; min-height: 44px; margin-top: 4px; }
 .st-key-ask_disease button p { color: var(--kg-ink) !important; font-weight: 600; }
 .st-key-close_camera button { background: transparent !important; border: 1px solid var(--kg-line) !important; border-radius: 999px !important; }
 .st-key-close_camera button p { color: var(--kg-soft) !important; }
-/* "Take photo" only on phones / small screens (desktop: drag & drop or choose a file) */
-@media (min-width: 761px) { .st-key-open_camera { display: none !important; } }
 [data-testid="stFileUploaderFile"] { color: var(--kg-ink); }
 
 /* small loader in our style */
@@ -690,6 +687,7 @@ if ss.page == "ask":
 
 # ---------- 1. the upload card ----------
 ss.setdefault("camera", False)
+ss["field_mode"] = ss.get("field_mode", True)      # on by default; kept when visiting other pages
 with st.container(key="upload_card"):
     st.markdown(fx(f'<div class="kg-h">{t("check_title", lang)}</div><p class="kg-sub">{t("check_sub", lang)}</p>'
                    f'<p class="kg-note" style="margin:6px 0 2px">{t("drop_hint", lang)}</p>', 0), unsafe_allow_html=True)
@@ -697,10 +695,13 @@ with st.container(key="upload_card"):
     uploaded_file = st.file_uploader("leaf photo", type=["jpg", "jpeg", "png"], key="leaf_photo", label_visibility="collapsed")
     shot = None
     if ss.camera:
+        st.markdown(f'<p class="kg-note">💡 {t("cam_tips", lang)}</p>', unsafe_allow_html=True)
         shot = st.camera_input("leaf camera", key="leaf_cam", label_visibility="collapsed")
         st.button(t("close_camera", lang), key="close_camera", on_click=lambda: ss.update(camera=False))
     else:
         st.button(t("take_photo", lang), key="open_camera", on_click=lambda: ss.update(camera=True))
+        st.markdown(f'<p class="kg-note">💡 {t("photo_tips", lang)}</p>', unsafe_allow_html=True)
+    field_mode = st.toggle(t("field_mode", lang), key="field_mode")
     if ai["error"]:
         st.markdown(f'<p class="kg-note kg-err">{t("ai_error", lang)}</p>', unsafe_allow_html=True)
     elif not ai["ready"]:
@@ -715,42 +716,36 @@ with st.container(key="upload_card"):
 source = shot or uploaded_file
 image = None
 if source:
-    from PIL import Image          # small and quick; the heavy AI libraries load in the background
+    from PIL import Image, ImageOps          # small and quick; the heavy AI libraries load in the background
     try:
-        image = Image.open(source).convert('RGB')
+        image = ImageOps.exif_transpose(Image.open(source)).convert('RGB')     # phone photos: turn upright
     except Exception:
         st.markdown(f'<p class="kg-note kg-err">{t("err_read_image", lang)}</p>', unsafe_allow_html=True)
 
 # ---------- 2. the result card ----------
 if image is not None and ai["ready"]:
-    core, model, class_names = ai["core"], ai["model"], ai["class_names"]
-    torch = core.torch
+    core = ai["core"]
     with st.container(key="result_card"):
-        # The prediction is worked out once per photo and remembered,
+        # The prediction is worked out once per photo and mode, and remembered,
         # so switching language later is instant (same numbers, new words).
-        cache_id = getattr(source, "file_id", None) or getattr(source, "name", "photo")
+        cache_id = f'{getattr(source, "file_id", None) or getattr(source, "name", "photo")}|{field_mode}'
         if ss.get("result_id") != cache_id:
             busy = st.empty()
             busy.markdown(loader(t("analyzing", lang)), unsafe_allow_html=True)
-            tensor = core.transform(image).unsqueeze(0)
-
-            with torch.no_grad():
-                output = model(tensor)
-                probs = torch.softmax(output, 1)[0]
-                top3 = torch.topk(probs, 3)
-
-            pred_idx = top3.indices[0].item()
-            gradcam_img = core.generate_gradcam(model, tensor, pred_idx)
+            try:
+                ss.result = core.check(image, field_mode)
+                ss.result_id = cache_id
+            except Exception as e:            # e.g. the field model could not be downloaded
+                ss.result, ss.result_id, ss.model_error = None, None, repr(e)[:300]
             busy.empty()
-
-            ss.result_id = cache_id
-            ss.result = {
-                "pred": class_names[pred_idx],
-                "conf": top3.values[0].item() * 100,
-                "top3": [(class_names[top3.indices[i].item()], top3.values[i].item() * 100) for i in range(3)],
-                "gradcam": gradcam_img,
-            }
         res = ss.result
+        if not res:
+            st.markdown(f'<p class="kg-note kg-err">{t("ai_error", lang)}</p>', unsafe_allow_html=True)
+            if field_mode:
+                st.button(t("check_normal", lang), key="to_normal_err", on_click=lambda: ss.update(field_mode=False))
+            st.stop()
+        used_field = res["model"] == "field"
+        st.markdown(f'<span class="kg-about">🤖 {t("model_field" if used_field else "model_lab", lang)}</span>', unsafe_allow_html=True)
         pred, conf = res["pred"], res["conf"]
         crop, disease, healthy = i18n.describe(pred, lang)
         advice = i18n.treatment(pred, lang)
@@ -764,6 +759,19 @@ if image is not None and ai["ready"]:
         top3_rows = "".join(
             f'<div class="r"><span>{i18n.label(c, lang)}</span><span>{p:.1f}%</span></div>'
             f'<div class="kg-bar sm"><i style="width:{p:.1f}%"></i></div>' for c, p in res["top3"])
+
+        if used_field:
+            # The field model never saw 10 of the classes, so it cannot recognise them. Name the ones for
+            # this crop; when it is unsure (or the crop has none) mention all of them.
+            missing = [c for c in core.NOT_IN_FIELD if c.split("___")[0] == pred.split("___")[0]]
+            if not missing or conf < 50:
+                missing = core.NOT_IN_FIELD
+            names = " · ".join(i18n.label(c, lang) for c in missing)
+            st.markdown(f'<p class="kg-note"><b>{t("not_covered", lang)}</b><br>{names}</p>', unsafe_allow_html=True)
+            st.button("🔬 " + t("check_normal", lang), key="to_normal", on_click=lambda: ss.update(field_mode=False))
+
+        if conf < 50:          # a weak guess must not read like a diagnosis
+            st.markdown(f'<p class="kg-note kg-err">⚠️ {t("unsure", lang)}</p>', unsafe_allow_html=True)
 
         text_col, img_col = st.columns([1.1, 1], gap="large")
         with text_col:
@@ -789,6 +797,14 @@ if image is not None and ai["ready"]:
                 st.image(res["gradcam"], use_container_width=True)
                 st.markdown(f'<p class="kg-cap">{t("heatmap_lbl", lang)}</p>', unsafe_allow_html=True)
             st.markdown(fx(f'<p class="kg-note">{t("gradcam_desc", lang)}</p>', 3), unsafe_allow_html=True)
+
+if st.query_params.get("debug") == "1" and ai["ready"]:
+    now, peak = ai["core"].memory_mb()
+    with st.expander("🛠 debug", expanded=True):
+        st.text(f"image model in memory : {ai['core'].loaded() or '- (none yet)'}\n"
+                f"app memory now / peak : {now} / {peak} MB\n"
+                f"field model weights   : {'stored in half precision (small server)' if ai['core'].SMALL_SERVER else 'full precision'}\n"
+                f"last model error      : {ss.get('model_error', '-')}")
 
 # ---------- 3. quieter sections: how it works, supported crops ----------
 steps = "".join(

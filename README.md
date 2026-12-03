@@ -126,7 +126,7 @@ hold-out from the train split, and the test split was used once, at the end.
 Caveats: the LoRA model knows only the **28 classes that PlantDoc has**. It cannot predict the other 10
 PlantVillage classes (e.g. orange greening, grape Esca), which the ResNet still covers. A few classes stay weak
 (e.g. corn gray leaf spot, potato early blight, tomato bacterial spot: F1 ≤ 0.33), and with 4–12 test photos per
-class, per-class numbers are noisy. The app does **not** use this model yet.
+class, per-class numbers are noisy. The app uses it in **Field photo mode** (on by default); normal mode uses the ResNet.
 
 Full results, per-class F1 and confusion matrices: [real_world_test/lora_results.md](real_world_test/lora_results.md) ·
 notebook: [real_world_test/lora_plantdoc_kaggle.ipynb](real_world_test/lora_plantdoc_kaggle.ipynb) ·

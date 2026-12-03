@@ -6,5 +6,7 @@ opencv-python-headless
 edge-tts
 gTTS
 sentence-transformers
+transformers>=5
+safetensors
 google-genai
 requests
