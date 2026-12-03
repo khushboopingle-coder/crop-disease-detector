@@ -1,19 +1,31 @@
 """Kisan Mitra answers: find the facts (kisan_kb.search), then let Gemini write a short,
 simple answer from ONLY those facts, in the farmer's language. Then safety checks.
 
-Gemini key: Streamlit secrets GEMINI_API_KEY (file .streamlit/secrets.toml, never committed).
+Main AI: Groq (secret GROQ_API_KEY, model GROQ_MODEL). Backup: Gemini (GEMINI_API_KEY, GEMINI_MODEL).
+Keys live in .streamlit/secrets.toml, never committed.
 Without a key the assistant still works: it shows the closest facts it found.
 """
 import json
 import re
+import time
 from pathlib import Path
+
+import requests
 
 import kisan_kb
 from i18n import t
 
 HERE = Path(__file__).parent
 KCC_NO = "1800-180-1551"
-MODELS = ("gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash")
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_DEFAULT = "qwen/qwen3.8-27b"      # change with the secret GROQ_MODEL
+TIMEOUT = 15                           # seconds, for each AI request
+DEFAULT_MODEL = "gemini-3.8-flash"   # change with the secret GEMINI_MODEL
+FALLBACKS = ("gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash")   # only if listing models fails
+MAX_TRIES = 2                          # Gemini is only the backup: do not keep the farmer waiting
+_FLASH = re.compile(r"gemini-(\d+(?:\.\d+)?)-flash(-lite)?")   # plain text models only (no image / preview)
+_listed = {}                          # key -> flash models that key can use
+_failed = {}                          # model -> when it last failed
 LAST = {"reason": None, "detail": None, "model": None}   # last Gemini problem (shown with ?debug=1)
 LANG_NAME = {"en": "English", "hi": "Hindi (Devanagari script)", "mr": "Marathi (Devanagari script)"}
 
@@ -48,11 +60,42 @@ def detect_lang(text, ui_lang="en"):
 # ---------------- Gemini ----------------
 def _client(key):
     from google import genai
-    return genai.Client(api_key=key)
+    from google.genai import types
+    # give up on a stuck model after TIMEOUT seconds and move to the next one (no hidden retries)
+    return genai.Client(api_key=key, http_options=types.HttpOptions(
+        timeout=TIMEOUT * 1000, retry_options=types.HttpRetryOptions(attempts=1)))
+
+
+def flash_models(client, key):
+    """Flash models this key can use for generateContent: newest first, then the "lite" ones."""
+    if key not in _listed:
+        try:
+            found = []
+            for m in client.models.list():
+                name = m.name.split("/")[-1]
+                hit = _FLASH.fullmatch(name)
+                if hit and "generateContent" in (m.supported_actions or []):
+                    found.append((hit.group(2) is None, float(hit.group(1)), name))
+            _listed[key] = [name for _, _, name in sorted(found, reverse=True)]
+        except Exception:
+            return list(FALLBACKS)
+    return _listed[key]
+
+
+def models_to_try(client, key, preferred):
+    """The chosen model, then the newest "lite" one (usually free when the big ones are busy), then the
+    other flash models. A model that failed in the last 5 minutes goes to the back of the line."""
+    first = preferred or DEFAULT_MODEL
+    others = flash_models(client, key)
+    lite = [n for n in others if n.endswith("-lite")][:1]
+    names = list(dict.fromkeys([first, *lite, *others]))
+    now = time.time()
+    names.sort(key=lambda n: now - _failed.get(n, 0) < 300)      # stable: keeps the order otherwise
+    return names[:MAX_TRIES]
 
 
 class AIError(Exception):
-    """reason: key_invalid | quota | model | network | package | empty | other"""
+    """reason: key_invalid | quota | model | busy | network | package | empty | other"""
     def __init__(self, reason, detail=""):
         super().__init__(f"{reason}: {detail}")
         self.reason, self.detail = reason, str(detail)[:400]
@@ -72,7 +115,9 @@ def why(e):
         return "quota"
     if "404" in m or "NOT_FOUND" in m:
         return "model"
-    if any(w in m for w in ("CONNECT", "TIMEOUT", "TIMED OUT", "NETWORK", "SSL", "503", "UNAVAILABLE", "GETADDRINFO")):
+    if "503" in m or "UNAVAILABLE" in m or "OVERLOADED" in m:
+        return "busy"
+    if any(w in m for w in ("CONNECT", "TIMEOUT", "TIMED OUT", "NETWORK", "SSL", "GETADDRINFO")):
         return "network"
     return "other"
 
@@ -84,10 +129,8 @@ def _generate(key, model_pref, system, prompt, temperature=0.2, max_tokens=2048)
         raise AIError("package", e)
     client = _client(key)
     last = None
-    for m in dict.fromkeys([model_pref, *MODELS]):
-        if not m:
-            continue
-        # gemini-2.5 "thinks" first and those hidden tokens use up max_output_tokens -> empty answer.
+    for m in models_to_try(client, key, model_pref):
+        # newer models "think" first and those hidden tokens use up max_output_tokens -> empty answer.
         # So thinking is switched off; if a model does not know that setting, try once without it.
         for think_off in (True, False):
             try:
@@ -106,20 +149,62 @@ def _generate(key, model_pref, system, prompt, temperature=0.2, max_tokens=2048)
                 last = e
                 if why(e) == "key_invalid":   # a wrong key will not work with any model
                     raise AIError("key_invalid", e)
-                if why(e) != "other":          # retry without the thinking setting only for odd errors
+                if why(e) != "other" or not think_off:   # retry without the thinking setting only for odd errors
+                    _failed[m] = time.time()
                     break
     raise AIError(why(last), last)
 
 
-def _to_english(key, model, question):
+def _groq(key, model_pref, system, prompt, temperature=0.2, max_tokens=1024):
+    """One answer from Groq (OpenAI-compatible API)."""
+    model = model_pref or GROQ_DEFAULT
+    body = {"model": model, "temperature": temperature, "max_completion_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
+    if model.startswith("qwen/"):
+        body["reasoning_effort"] = "none"            # answer straight away, no hidden "thinking"
+    try:
+        r = requests.post(GROQ_URL, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=TIMEOUT)
+    except requests.RequestException as e:
+        raise AIError("network", f"Groq: {type(e).__name__}")
+    if r.status_code != 200:
+        reason = {401: "key_invalid", 403: "key_invalid", 404: "model", 429: "quota"}.get(
+            r.status_code, "busy" if r.status_code >= 500 else "other")
+        raise AIError(reason, f"Groq {r.status_code}: {r.text}")
+    try:
+        text = r.json()["choices"][0]["message"]["content"] or ""
+    except (ValueError, KeyError, IndexError, TypeError) as e:
+        raise AIError("other", f"Groq: unexpected reply {e!r}")
+    text = re.sub(r"<think>.*?(</think>|$)", "", text, flags=re.S).strip()
+    if not text:
+        raise AIError("empty", f"Groq {model}: empty answer")
+    LAST.update(reason=None, detail=None, model=model)
+    return text
+
+
+def _write(ai, system, prompt, **kw):
+    """Groq first, then Gemini. ai = dict(groq_key, groq_model, key, model)."""
+    error = AIError("key_missing")
+    if ai["groq_key"]:
+        try:
+            return _groq(ai["groq_key"], ai["groq_model"], system, prompt, **kw)
+        except AIError as e:
+            error = e
+            LAST.update(reason=e.reason, detail=e.detail)
+    if ai["key"]:
+        try:
+            return _generate(ai["key"], ai["model"], system, prompt, **kw)
+        except Exception as e:
+            error = AIError(why(e), getattr(e, "detail", None) or e)
+            LAST.update(reason=error.reason, detail=error.detail)
+    raise error
+
+
+def _to_english(ai, question):
     """Short English version of a Hindi/Marathi question, used only to search better."""
     try:
-        return _generate(key, model, "Translate the farmer's question to simple English. Reply with the translation only.",
-                         question, temperature=0, max_tokens=120)
-    except AIError as e:
-        LAST.update(reason=e.reason, detail=e.detail)
-        if e.reason == "key_invalid":
-            raise
+        return _write(ai, "Translate the farmer's question to simple English. Farm words: करपा / झुलसा = blight, भुरी = powdery mildew, तांबेरा / रतुआ = rust, मावा = aphids. Reply with the translation only.",
+                         question, temperature=0, max_tokens=1024)
+    except AIError:
         return None
 
 
@@ -133,7 +218,8 @@ Rules:
 3. Pesticides, fungicides, insecticides, herbicides or any medicine/spray: name only the product TYPE or
    active-ingredient group (for example "copper-based fungicide", "mancozeb-type fungicide", "neem oil").
    NEVER give a dose, quantity or mixing amount; say "follow the dose on the label". Do not name brands.
-   Prefer organic / safe options first.
+   Prefer organic / safe options first. Never write a brand name (such as Confidor or Bavistin), even if the
+   CONTEXT has one. Use only CONTEXT entries about the same crop and the same problem as the question.
 4. NEVER recommend any pesticide banned or restricted in India, even if the CONTEXT mentions it:
    {banned}.
 5. After each fact, cite the context number in square brackets, like [2].
@@ -166,7 +252,8 @@ def make_safe(answer, question, lang):
 
 
 # ---------------- main entry ----------------
-def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, history=()):
+def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, history=(),
+           groq_key=None, groq_model=None):
     """Returns dict: text, lang, sources (list of {n, title, kind}), mode ('ai' | 'facts' | 'none'),
     ai_reason (why AI writing was off, or None) and matches (top search results, for ?debug=1).
     disease_cls: ONLY when the farmer asked about the leaf they just checked ("Ask about this disease")."""
@@ -175,12 +262,11 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
     if mentions_banned(question):          # asking about a banned pesticide: say so straight away
         return {"text": t("kb_banned", lang, kcc=KCC_NO), "lang": lang, "sources": [], "mode": "none"}
     extra = []
-    reason = None if key else "key_missing"
-    if key and lang != "en":
-        try:
-            en = _to_english(key, model, question)
-        except AIError as e:
-            en, reason = None, e.reason
+    ai = {"groq_key": groq_key, "groq_model": groq_model, "key": key, "model": model}
+    has_ai = bool(groq_key or key)
+    reason = None if has_ai else "key_missing"
+    if has_ai and lang != "en":
+        en = _to_english(ai, question)
         if en:
             extra.append(en)
     if disease_cls:      # "Ask about this disease": search with the disease name too
@@ -197,7 +283,7 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
         return {"text": t("kb_not_found", lang, kcc=KCC_NO), "lang": lang, "sources": [], "mode": "none",
                 "ai_reason": reason, "matches": matches}
 
-    if key and reason != "key_invalid":
+    if has_ai:
         past = "\n".join(f"{'Farmer' if r == 'user' else 'Kisan Mitra'}: {m[:300]}" for r, m in list(history)[-4:])
         disease_note = (f"The farmer just photographed a leaf and the app found: {kisan_kb.documents_by_id()[f'disease:{disease_cls}']['title']}.\n"
                         if disease_cls and f"disease:{disease_cls}" in kisan_kb.documents_by_id() else "")
@@ -205,7 +291,7 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
                   + (f"Earlier conversation:\n{past}\n\n" if past else "")
                   + f"Farmer's question ({LANG_NAME[lang]}): {question}")
         try:
-            text = _generate(key, model, SYSTEM.format(lang_name=LANG_NAME[lang], banned=BANNED_NAMES), prompt)
+            text = _write(ai, SYSTEM.format(lang_name=LANG_NAME[lang], banned=BANNED_NAMES), prompt)
             text = re.sub(r"\s*\[(\d+(?:\s*,\s*\d+)*)\]", lambda m: " " + "".join(f"[{x.strip()}]" for x in m.group(1).split(",")), text)
             cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(good)})
             text, blocked = make_safe(text, question, lang)
@@ -226,7 +312,7 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
         else:
             parts.append(f"**{d['title']}** — {d['text'][:420]}")
     text, blocked = make_safe("\n\n".join(parts), question, lang)
-    why_text = t("ai_why_" + (reason or "other"), lang)
-    text = "_" + why_text + "_\n\n" + t("kb_no_ai", lang) + "\n\n" + text
+    note = t("ai_why_key_missing", lang) + " " + t("kb_no_ai", lang) if reason == "key_missing" else t("ai_busy", lang)
+    text = "_" + note + "_\n\n" + text
     sources = [] if blocked else [{"n": i, "title": d["title"], "kind": d["kind"]} for i, d in enumerate(best, 1)]
     return {"text": text, "lang": lang, "sources": sources, "mode": "facts", "ai_reason": reason, "matches": matches}

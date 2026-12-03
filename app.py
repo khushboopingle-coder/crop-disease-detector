@@ -176,6 +176,19 @@ def gemini_key():
     return key, found["GEMINI_MODEL"][0], where
 
 
+def groq_settings():
+    """(Groq key, model) from Streamlit secrets or environment variables. Never shown on screen."""
+    import os
+    out = []
+    for name in ("GROQ_API_KEY", "GROQ_MODEL"):
+        try:
+            v = st.secrets.get(name)
+        except Exception:
+            v = None
+        out.append(_clean(v or os.environ.get(name)))
+    return tuple(out)
+
+
 def search_backend():
     import os
     try:
@@ -568,7 +581,8 @@ if ss.page == "ask":
             this_dis = _re.search(r"this (disease|leaf|problem)|इस (रोग|बीमारी)|या रोग|ह्या रोग|हा रोग", question, _re.I)
             use_dis = ss.chat_disease if (about_leaf or this_dis) else None
             res = kisan_answer.answer(question, ui_lang=lang, key=key, model=model_name,
-                                      disease_cls=use_dis, history=history)
+                                      disease_cls=use_dis, history=history,
+                                      groq_key=groq_settings()[0], groq_model=groq_settings()[1])
             busy.empty()
             ss.last_debug = {"question": question, "disease_used": use_dis, "mode": res["mode"],
                              "ai_reason": res.get("ai_reason"), "matches": res.get("matches", [])}
@@ -586,8 +600,10 @@ if ss.page == "ask":
                  f"memory limit   : {k['memory_mb']} MB   (local model needs about 3000)",
                  f"gemini index   : {k['embed_model'] or '-'}  {k['progress']}",
                  f"search error   : {k['error'] or '-'}",
+                 f"GROQ_API_KEY   : " + ("found" if groq_settings()[0] else "NOT FOUND"),
+                 f"GROQ_MODEL     : {groq_settings()[1] or '(default) ' + kisan_answer.GROQ_DEFAULT}",
                  f"GEMINI_API_KEY : " + (f"found in {where} ({len(key)} characters, starts {key[:4]}…)" if key else "NOT FOUND"),
-                 f"GEMINI_MODEL   : {model_name or '(default) ' + kisan_answer.MODELS[0]}",
+                 f"GEMINI_MODEL   : {model_name or '(default) ' + kisan_answer.DEFAULT_MODEL}",
                  f"last AI problem: {kisan_answer.LAST['reason'] or '-'}  {kisan_answer.LAST['detail'] or ''}",
                  f"last AI model  : {kisan_answer.LAST['model'] or '-'}"]
         dbg = ss.get("last_debug")
