@@ -9,3 +9,4 @@ safetensors
 # sentence-transformers: only to rebuild knowledge/index.npz (python build_index.py), not needed by the app
 google-genai
 requests
+gradio_client

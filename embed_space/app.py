@@ -1,0 +1,23 @@
+"""Krushi Guard Embed: turns texts into vectors for the app's meaning search.
+
+One API endpoint, /embed: a list of texts in, one unit-length vector per text out.
+Same model as the app's saved index (knowledge/index.npz), so the two can be compared.
+"""
+import gradio as gr
+from sentence_transformers import SentenceTransformer
+
+model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", device="cpu")
+
+
+def embed(texts):
+    if not isinstance(texts, list) or not 0 < len(texts) <= 32:
+        raise gr.Error("send a list of 1 to 32 texts")
+    vecs = model.encode([str(t)[:2000] for t in texts], normalize_embeddings=True)
+    return [[round(float(x), 6) for x in v] for v in vecs]
+
+
+demo = gr.Interface(embed, gr.JSON(label='Texts, e.g. ["How to test soil?"]'), gr.JSON(label="Vectors"),
+                    title="Krushi Guard Embed", api_name="embed", flagging_mode="never")
+
+if __name__ == "__main__":
+    demo.launch()

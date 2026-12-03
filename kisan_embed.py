@@ -1,22 +1,35 @@
-"""Question embeddings from the Hugging Face Inference API: meaning search without a model in memory.
+"""Question embeddings from our own Hugging Face Space (embed_space/): meaning search without a
+model in the app's memory.
 
 The knowledge base is embedded ONCE on a PC (python build_index.py) with the same model and saved
-in knowledge/index.npz. At question time only the question is sent to Hugging Face.
-HF_TOKEN needs the permission "Make calls to Inference Providers".
+in knowledge/index.npz. At question time only the question is sent to the Space.
 """
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
-import requests
 
-URL = "https://router.huggingface.co/hf-inference/models/{}/pipeline/feature-extraction"
+_pool = ThreadPoolExecutor(4)      # lets us stop waiting even if the connection itself hangs
+_clients = {}
 
 
-def embed(texts, model, token, timeout=5):
-    """Unit-length vectors, one row per text. Raises on any problem."""
-    r = requests.post(URL.format(model), json={"inputs": [t[:2000] for t in texts]},
-                      headers={"Authorization": f"Bearer {token}"}, timeout=timeout)
-    if r.status_code != 200:
-        raise RuntimeError(f"Hugging Face {r.status_code}: {r.text[:200]}")
-    v = np.array(r.json(), dtype=np.float32)
+def _call(texts, space):
+    from gradio_client import Client
+    if space not in _clients:
+        _clients[space] = Client(space, verbose=False, httpx_kwargs={"timeout": 30})
+    return _clients[space].predict(texts, api_name="/embed")
+
+
+def embed(texts, space, timeout=8):
+    """Unit-length vectors, one row per text. space: "user/space-name" or a URL.
+    Raises if the Space fails, is asleep or is still waking up."""
+    try:
+        out = _pool.submit(_call, [t[:2000] for t in texts], space).result(timeout)
+    except TimeoutError:
+        raise RuntimeError(f"Space did not answer in {timeout} s (asleep or busy?)")
+    except Exception:
+        _clients.pop(space, None)      # connect afresh next time
+        raise
+    v = np.array(out, dtype=np.float32)
     if v.ndim != 2 or len(v) != len(texts):
-        raise RuntimeError(f"Hugging Face: unexpected answer shape {v.shape}")
+        raise RuntimeError(f"Space: unexpected answer shape {v.shape}")
     return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)

@@ -7,8 +7,8 @@ in English, Hindi or Marathi finds documents with the same meaning, whatever the
 The embeddings are saved once in knowledge/index.npz (python build_index.py, on a PC) and committed.
 
 That model needs about 1 GB of memory, too much for Streamlit Cloud, so the app does not load it:
-only the farmer's question is embedded, by the same model on the Hugging Face API (kisan_embed.py).
-Keyword search (BM25) is used without HF_TOKEN, or whenever the API fails.
+only the farmer's question is embedded, by the same model in our own Hugging Face Space (embed_space/,
+see kisan_embed.py). Keyword search (BM25) is used without EMBED_SPACE, or whenever the Space fails.
 """
 import hashlib
 import json
@@ -150,13 +150,13 @@ def _fingerprint(docs, model_name=MODEL_NAME):
 
 # =====================================================================
 # Three ways to search (see warm_up):
-#   "hf"      : question embedded by the Hugging Face API, compared with the saved vectors (tiny memory)
+#   "space"   : question embedded by our Hugging Face Space, compared with the saved vectors (tiny memory)
 #   "local"   : the same model on this computer (only if asked: ~1 GB extra memory)
 #   "keyword" : simple keyword search (BM25) + farming glossary; always works
 # =====================================================================
 STATE = {"backend": "keyword", "status": "starting", "error": None, "progress": "", "memory_mb": None,
          "embed_model": None, "last_search": None}
-_KEY = {"token": None}
+_SPACE = {"name": None}
 
 
 def memory_limit_mb():
@@ -207,13 +207,13 @@ def _load_local():
     embed(["warm up"])
 
 
-# ---------- Hugging Face API (see kisan_embed.py) ----------
-def _load_hf():
+# ---------- our Hugging Face Space (see kisan_embed.py) ----------
+def _load_space():
     """Loads the saved vectors. The app never builds them in this mode."""
     z = np.load(INDEX)
     if str(z["fp"]) != _fingerprint(documents()):
         raise RuntimeError("knowledge/index.npz is out of date: run python build_index.py")
-    _VEC["hf"] = z["vecs"].astype(np.float32)
+    _VEC["space"] = z["vecs"].astype(np.float32)
     STATE["embed_model"] = MODEL_NAME
 
 
@@ -265,9 +265,9 @@ def _keyword_scores(queries):
 
 
 # ---------- choose and load ----------
-def warm_up(token=None, prefer=None):
+def warm_up(space=None, prefer=None):
     """Picks the search method and loads it (slow parts run in the app's background thread)."""
-    _KEY["token"] = token
+    _SPACE["name"] = space
     _bm25()
     STATE["memory_mb"] = memory_limit_mb()
     prefer = (prefer or "auto").lower()
@@ -277,9 +277,13 @@ def warm_up(token=None, prefer=None):
             _load_local()
             STATE["backend"], STATE["status"] = "local", "ready"
             return
-        if token and prefer in ("auto", "hf") and INDEX.exists():
-            _load_hf()
-            STATE["backend"], STATE["status"] = "hf", "ready"
+        if space and prefer in ("auto", "space") and INDEX.exists():
+            _load_space()
+            STATE["backend"], STATE["status"] = "space", "ready"
+            try:                       # wake the Space now, before the first farmer asks
+                kisan_embed.embed(["warm up"], space, timeout=60)
+            except Exception as e:
+                STATE["error"] = f"{type(e).__name__}: {str(e)[:300]}"
             return
         STATE["status"] = "ready (keyword search)"
     except Exception as e:
@@ -287,7 +291,7 @@ def warm_up(token=None, prefer=None):
         STATE["backend"], STATE["status"] = "keyword", "ready (keyword search after an error)"
 
 
-MIN_SCORE = {"local": 0.45, "hf": 0.45, "keyword": 0.18}
+MIN_SCORE = {"local": 0.45, "space": 0.45, "keyword": 0.18}
 
 
 def search(question, k=6, crop_hint=None, extra_queries=()):
@@ -302,13 +306,13 @@ def search(question, k=6, crop_hint=None, extra_queries=()):
         if backend == "local":
             qs = embed([question, *extra_queries])
             scores = (_VEC["local"] @ qs.T).max(axis=1)
-        elif backend == "hf":
-            qs = kisan_embed.embed([question, *extra_queries], MODEL_NAME, _KEY["token"], timeout=5)
-            scores = (_VEC["hf"] @ qs.T).max(axis=1)
+        elif backend == "space":
+            qs = kisan_embed.embed([question, *extra_queries], _SPACE["name"], timeout=8)
+            scores = (_VEC["space"] @ qs.T).max(axis=1)
         else:
             scores = _keyword_scores([question, *extra_queries])
         STATE["last_search"] = backend
-    except Exception as e:                   # e.g. API down: keyword search for this question
+    except Exception as e:                   # e.g. Space asleep: keyword search for this question
         STATE["last_search"] = f"keyword (because {backend} failed: {str(e)[:80]})"
         STATE["error"] = f"{type(e).__name__}: {str(e)[:300]}"
         backend = "keyword"
