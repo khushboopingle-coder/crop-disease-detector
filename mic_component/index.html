@@ -16,7 +16,7 @@ button.on{background:#c0533a;animation:pulse 1.2s ease-in-out infinite}
 button:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(192,83,58,.18)}}
 @media(prefers-reduced-motion:reduce){button.on{animation:none}}
-#msg{margin-left:10px;font-size:13px;color:#6d5a45}
+#msg{display:block;white-space:pre-line;line-height:1.6;padding:6px 2px;font-size:13px;color:#6d5a45}
 @media(prefers-color-scheme:dark){#msg{color:#d9c8b0}}
 </style>
 </head>
@@ -28,26 +28,38 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const b = document.getElementById('b'), msg = document.getElementById('msg');
 let A = {}, rec = null, listening = false;
 function label(){ document.getElementById('t').textContent = listening ? (A.listening || 'Listening…') : (A.label || 'Speak'); }
-b.addEventListener('click', () => {
-  if (!SR) return;
+const size = () => toST('streamlit:setFrameHeight', {height: Math.max(52, Math.ceil(document.body.scrollHeight))});
+function say(text){ msg.textContent = text || ''; size(); }
+function problem(name){
+  if (/NotAllowed|not-allowed|service-not-allowed|Security/.test(name)) return say(A.denied);
+  if (/NotFound|audio-capture|NotReadable/.test(name)) return say(A.missing);
+  say(A.again);
+}
+b.addEventListener('click', async () => {
   if (listening && rec) { rec.stop(); return; }
+  say('');
+  // asking for the microphone straight from the tap is what makes the browser show its permission question
+  try {
+    if (!navigator.mediaDevices) throw new DOMException('', 'NotFoundError');
+    (await navigator.mediaDevices.getUserMedia({audio: true})).getTracks().forEach(t => t.stop());
+  } catch (e) { return problem(e.name); }
+  if (!SR) return say(A.unsupported);
   rec = new SR(); rec.lang = A.speech || 'en-IN'; rec.interimResults = false; rec.maxAlternatives = 1;
   rec.onresult = e => {
     const text = (e.results[0] && e.results[0][0].transcript || '').trim();
     if (text) toST('streamlit:setComponentValue', {dataType: 'json', value: {text, n: Date.now() + '-' + Math.random().toString(36).slice(2, 6)}});
   };
-  rec.onerror = e => { msg.textContent = e.error === 'not-allowed' ? (A.denied || 'Microphone blocked') : (A.again || 'Please try again'); };
+  rec.onerror = e => problem(e.error);
   rec.onend = () => { listening = false; b.classList.remove('on'); label(); };
-  msg.textContent = ''; listening = true; b.classList.add('on'); label(); rec.start();
+  listening = true; b.classList.add('on'); label(); rec.start();
 });
 window.addEventListener('message', e => {
   if (!e.data || e.data.type !== 'streamlit:render') return;
   A = e.data.args || {};
   document.documentElement.lang = A.lang || 'en';
   b.setAttribute('aria-label', A.label || 'Speak');
-  if (!SR) { b.disabled = true; msg.textContent = A.unsupported || ''; }
   label();
-  toST('streamlit:setFrameHeight', {height: 52});
+  size();
 });
 toST('streamlit:componentReady', {apiVersion: 1});
 </script>

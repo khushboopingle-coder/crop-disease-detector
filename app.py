@@ -482,7 +482,7 @@ if ss.page == "ask":
                 if st.button(t("chip_disease", lang), key="chip_dis", use_container_width=True):
                     asked, about_leaf = t("chip_disease", lang), True
         mic_val = mic(lang=lang, speech=LANGS[lang]["speech"], label=t("mic_btn", lang), listening=t("mic_listen", lang),
-                      unsupported=t("mic_unsupported", lang), denied=t("mic_denied", lang), again=t("mic_again", lang),
+                      unsupported=t("mic_unsupported", lang), denied=t("mic_denied", lang), again=t("mic_again", lang), missing=t("mic_missing", lang),
                       key="mic", default=None)
         if isinstance(mic_val, dict) and mic_val.get("n") and mic_val["n"] != ss.get("mic_done"):
             ss.mic_done = mic_val["n"]
