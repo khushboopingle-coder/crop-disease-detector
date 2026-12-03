@@ -223,6 +223,9 @@ Rules:
 4. NEVER recommend any pesticide banned or restricted in India, even if the CONTEXT mentions it:
    {banned}.
 5. After each fact, cite the context number in square brackets, like [2].
+6. Whenever you ask a follow-up question, add one LAST line exactly in this form (keep the word OPTIONS in
+   English, write the choices in {lang_name}, 2 to 4 short choices of 1-5 words):
+   OPTIONS: first choice | second choice | third choice
 """
 
 
@@ -326,6 +329,18 @@ def is_spray_topic(*texts):
     return any(w in low for w in SPRAY_WORDS)
 
 
+def split_options(text):
+    """Take the "OPTIONS: a | b | c" line out of an answer -> (text, [choices shown as buttons])."""
+    found = re.findall(r"^[ 	*_>-]*OPTIONS[ 	*_]*[:：](.+)$", text, re.M)
+    text = re.sub(r"^[ 	*_>-]*OPTIONS[ 	*_]*[:：].*$", "", text, flags=re.M).strip()
+    options = []
+    for part in (found[-1].split("|") if found else []):
+        part = re.sub(r"\[\d+\]", "", part).strip(" *_.;")
+        if part and len(part) <= 60 and not mentions_banned(part) and part not in options:
+            options.append(part)
+    return text, options[:4] if len(options) > 1 else []
+
+
 def make_safe(answer, question, lang):
     """Remove spray doses, block banned pesticides, add the 'ask your officer' line for sprays."""
     if mentions_banned(answer):
@@ -402,10 +417,12 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
                 text = text.replace("NEED_WEB", "").strip() or t("kb_not_found", lang, kcc=KCC_NO)
             text = re.sub(r"\s*\[(\d+(?:\s*,\s*\d+)*)\]", lambda m: " " + "".join(f"[{x.strip()}]" for x in m.group(1).split(",")), text)
             cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(good)})
+            text, options = split_options(text)
             text, blocked = make_safe(text, question, lang)
             used = cited or list(range(1, len(good) + 1))
             sources = [] if blocked else [{"n": n, "title": good[n - 1]["title"], "kind": good[n - 1]["kind"]} for n in used]
-            return {"text": text, "lang": lang, "sources": sources, "mode": "ai", "ai_reason": None, "matches": matches}
+            return {"text": text, "lang": lang, "sources": sources, "mode": "ai", "ai_reason": None, "matches": matches,
+                    "options": [] if blocked else options}
         except Exception as e:   # wrong key / quota / no internet: fall back to showing the facts
             reason = why(e)
             LAST.update(reason=reason, detail=getattr(e, "detail", None) or str(e)[:400])

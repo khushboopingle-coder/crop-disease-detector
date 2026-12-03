@@ -437,8 +437,14 @@ if ss.page == "ask":
     .st-key-chips button, .st-key-chips2 button { background: var(--kg-field) !important; border: 1px solid var(--kg-line) !important;
       border-radius: 999px !important; min-height: 42px; }
     .st-key-chips button p, .st-key-chips2 button p { color: var(--kg-ink) !important; font-size: 14px !important; }
-    .st-key-new_chat button, .st-key-clear_disease button { background: transparent !important; border: 1px solid var(--kg-line) !important; border-radius: 999px !important; }
-    .st-key-new_chat button p, .st-key-clear_disease button p { color: var(--kg-soft) !important; font-size: 13.5px !important; }
+    .st-key-clear_disease button { background: transparent !important; border: 1px solid var(--kg-line) !important; border-radius: 999px !important; }
+    .st-key-clear_disease button p { color: var(--kg-soft) !important; font-size: 13.5px !important; }
+    .st-key-new_chat button { background: var(--kg-green) !important; border: 0 !important; border-radius: 999px !important;
+      min-height: 44px; padding: 0 22px !important; box-shadow: 0 6px 16px rgba(47,143,58,.28); }
+    .st-key-new_chat button p { color: #fff !important; font-weight: 600; }
+    [class*="st-key-opts_"] button { background: var(--kg-field) !important; border: 2px solid var(--kg-green) !important;
+      border-radius: 999px !important; min-height: 42px; height: auto; }
+    [class*="st-key-opts_"] button p { color: var(--kg-ink) !important; font-weight: 600; white-space: normal; }
     .kg-buy { background: var(--kg-field); border: 1px solid var(--kg-line); border-radius: 18px; padding: 14px 18px; margin: 10px 0; }
     .kg-buy a { color: var(--kg-green) !important; font-weight: 600; }
     .kg-shops { margin: 4px 0 8px 18px; padding: 0; } .kg-shops li { margin: 8px 0; color: var(--kg-ink) !important; }
@@ -470,7 +476,9 @@ if ss.page == "ask":
 
     # The question box lives in Streamlit's bottom bar, so it is always on screen. The bar is filled
     # first (its values are needed below); the messages are drawn above it, oldest first.
-    asked, about_leaf = None, False
+    asked, about_leaf = ss.pop("tapped", None), False      # "tapped": a follow-up choice button
+    if asked:
+        ss.buy = None
     with st._bottom:
       with st.container(key="dock"):
         if ss.chat_disease:
@@ -568,6 +576,10 @@ if ss.page == "ask":
                             unsafe_allow_html=True)
             spoken = _re.sub(r"\[\d+\]|\*\*|⚠️|#", "", msg["text"])
             speak_button(spoken, key=f"speak_chat_{i}", speak_lang=msg.get("lang", lang))
+            if msg.get("options") and i == len(ss.chat) - 1:     # only under the newest answer
+                with st.container(key=f"opts_{i}", horizontal=True):
+                    for n, choice in enumerate(msg["options"]):
+                        st.button(choice, key=f"opt_{i}_{n}", on_click=lambda c=choice: ss.update(tapped=c))
 
     with chat_area:
         history_box = st.container()
@@ -597,7 +609,8 @@ if ss.page == "ask":
             ss.last_debug = {"question": question, "disease_used": use_dis, "mode": res["mode"],
                              "ai_reason": res.get("ai_reason"), "matches": res.get("matches", [])}
             ss.chat += [{"role": "user", "text": question[:500]},
-                        {"role": "bot", "text": res["text"], "sources": res["sources"], "lang": res["lang"], "web": res.get("web")}]
+                        {"role": "bot", "text": res["text"], "sources": res["sources"], "lang": res["lang"], "web": res.get("web"),
+                         "options": res.get("options")}]
         with history_box:
             for i, msg in enumerate(ss.chat):      # oldest at the top, newest at the bottom
                 show(i, msg)
