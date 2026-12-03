@@ -11,11 +11,12 @@ html,body{margin:0;background:transparent;overflow:hidden;font:15px Poppins,"Not
 #box:focus-within{border-color:#2f8f3a}
 textarea{display:block;width:100%;box-sizing:border-box;border:0;outline:0;resize:none;background:transparent;color:#2b2016;
   font:500 16px/1.6 Poppins,"Noto Sans Devanagari",sans-serif;min-height:56px}
-.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
-button{font:600 15px Poppins,"Noto Sans Devanagari",sans-serif;line-height:1.6;height:44px;padding:0 18px;border-radius:999px;cursor:pointer;
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px Poppins,"Noto Sans Devanagari",sans-serif;line-height:1.6;min-height:44px;padding:4px 18px;text-align:left;border-radius:999px;cursor:pointer;
   display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(120,85,45,.35);background:transparent;color:#2b2016}
 #ask{background:#2f8f3a;color:#fff;border-color:#2f8f3a;margin-left:auto}
 button:focus-visible{outline:3px solid #f2b544;outline-offset:2px}
+button.busy{opacity:.7;cursor:progress}
 button.on{background:#c0533a;color:#fff;animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(192,83,58,.18)}}
 @media(prefers-reduced-motion:reduce){button.on{animation:none}}
@@ -28,6 +29,7 @@ button.on{background:#c0533a;color:#fff;animation:pulse 1.2s ease-in-out infinit
   <textarea id="q" rows="2" maxlength="500"></textarea>
   <div class="row">
     <button id="b" type="button"><span aria-hidden="true">🎤</span><span id="t">Speak</span></button>
+    <button id="g" type="button"><span aria-hidden="true">📍</span><span id="gt">Shops near me</span></button>
     <button id="ask" type="button">Ask</button>
   </div>
 </div>
@@ -39,13 +41,22 @@ const b = document.getElementById('b'), msg = document.getElementById('msg');
 let A = {}, rec = null, listening = false;
 function label(){ document.getElementById('t').textContent = listening ? (A.listening || 'Listening…') : (A.label || 'Speak'); }
 const q = document.getElementById('q'), ask = document.getElementById('ask');
-let lastFill = null;
+let lastFill = null, noMic = false;
+const uid = () => Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+// every message also says whether this device has a microphone, so the app can offer a file upload instead
+const toApp = v => toST('streamlit:setComponentValue', {dataType: 'json', value: Object.assign({n: uid(), nomic: noMic}, v)});
+function setNoMic(v){ if (v === noMic) return; noMic = v; toApp({}); }
+async function lookForMic(){
+  try { setNoMic(!(await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'audioinput')); }
+  catch (e) { setNoMic(true); }
+  if (noMic) say(A.missing); else if (msg.textContent === A.missing) say('');
+}
 function send(){
   const text = q.value.trim();
   if (!text) { q.focus(); return; }
   if (listening && rec) rec.abort();
-  toST('streamlit:setComponentValue', {dataType: 'json', value: {text, n: Date.now() + '-' + Math.random().toString(36).slice(2, 6)}});
-  q.value = ''; say('');
+  toApp({text});
+  q.value = ''; say(noMic ? A.missing : '');
 }
 ask.addEventListener('click', send);
 q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
@@ -53,12 +64,14 @@ const size = () => toST('streamlit:setFrameHeight', {height: Math.max(52, Math.c
 function say(text){ msg.textContent = text || ''; size(); }
 function problem(name){
   if (/NotAllowed|not-allowed|service-not-allowed|Security/.test(name)) return say(A.denied);
-  if (/NotFound|audio-capture|NotReadable/.test(name)) return say(A.missing);
+  if (/NotFound|audio-capture|NotReadable/.test(name)) { setNoMic(true); return say(A.missing); }
   say(A.again);
 }
 b.addEventListener('click', async () => {
   if (listening && rec) { rec.stop(); return; }
   say('');
+  await lookForMic();
+  if (noMic) return;
   // asking for the microphone straight from the tap is what makes the browser show its permission question
   try {
     if (!navigator.mediaDevices) throw new DOMException('', 'NotFoundError');
@@ -74,6 +87,19 @@ b.addEventListener('click', async () => {
   rec.onend = () => { listening = false; b.classList.remove('on'); label(); };
   listening = true; b.classList.add('on'); label(); rec.start();
 });
+// 📍 the location is asked ONLY when tapped (the browser shows its own permission question)
+const g = document.getElementById('g');
+g.addEventListener('click', () => {
+  if (!navigator.geolocation) return say(A.locFailed);
+  g.classList.add('busy'); say(A.locWait);
+  navigator.geolocation.getCurrentPosition(
+    p => { g.classList.remove('busy'); say(noMic ? A.missing : ''); toApp({lat: p.coords.latitude, lon: p.coords.longitude}); },
+    e => { g.classList.remove('busy'); say(e.code === 1 ? A.locDenied : A.locFailed); },
+    {enableHighAccuracy: false, timeout: 20000, maximumAge: 600000});
+});
+let looked = false;
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', lookForMic);
+window.addEventListener('resize', () => size());
 window.addEventListener('message', e => {
   if (!e.data || e.data.type !== 'streamlit:render') return;
   A = e.data.args || {};
@@ -82,7 +108,9 @@ window.addEventListener('message', e => {
   q.placeholder = A.placeholder || ''; q.setAttribute('aria-label', A.placeholder || 'Question');
   ask.textContent = A.ask || 'Ask';
   if (A.fill && A.fill.n !== lastFill) { lastFill = A.fill.n; q.value = A.fill.text; }
+  document.getElementById('gt').textContent = A.shops || 'Shops near me';
   label(); size();
+  if (!looked) { looked = true; lookForMic(); }
 });
 toST('streamlit:componentReady', {apiVersion: 1});
 </script>

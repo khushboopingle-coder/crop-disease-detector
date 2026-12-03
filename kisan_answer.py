@@ -230,8 +230,8 @@ def _context_block(docs):
     return "\n".join(f"[{i}] {d['title']}\n{d['text'][:1200]}" for i, d in enumerate(docs, 1))
 
 
-def transcribe(key, model_pref, audio, lang):
-    """The words in a recorded question (WAV bytes), using Gemini. None if it could not be done."""
+def transcribe(key, model_pref, audio, lang, mime="audio/wav"):
+    """The words in a recorded or uploaded question (audio bytes), using Gemini. None if it could not be done."""
     if not key or not audio:
         return None
     try:
@@ -240,7 +240,7 @@ def transcribe(key, model_pref, audio, lang):
         for m in models_to_try(client, key, model_pref):
             try:
                 r = client.models.generate_content(model=m, contents=[
-                    types.Part.from_bytes(data=audio, mime_type="audio/wav"),
+                    types.Part.from_bytes(data=audio, mime_type=mime),
                     f"Write down exactly what is said, in {LANG_NAME[lang]}. Reply with the words only. "
                     "If there is no speech, reply with nothing."])
                 return (r.text or "").strip()[:500] or None

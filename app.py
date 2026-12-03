@@ -22,8 +22,6 @@ farm_scene = components.declare_component("farm_scene", path=str(HERE / "farm_co
 speaker = components.declare_component("speaker", path=str(HERE / "speaker_component"))
 # 🎤 button for Kisan Mitra (mic_component/index.html): speech -> text in the browser
 mic = components.declare_component("mic", path=str(HERE / "mic_component"))
-# 📍 button (geo_component/index.html): asks the browser for the location only when tapped
-geo = components.declare_component("geo", path=str(HERE / "geo_component"))
 
 # ---------------- remember the farmer's choices for every page ----------------
 ss = st.session_state
@@ -475,29 +473,83 @@ if ss.page == "ask":
             with st.container(key="chips2"):
                 if st.button(t("chip_disease", lang), key="chip_dis", use_container_width=True):
                     asked, about_leaf = t("chip_disease", lang), True
-        # a recorded question (backup): turn it into text and put it in the box
-        rec = ss.get("voice_rec")
-        if rec is not None and getattr(rec, "file_id", None) != ss.get("rec_done"):
-            ss.rec_done = rec.file_id
+        # a recorded question or an uploaded voice note: turn it into text and put it in the box
+        audio = ss.get("voice_note") or ss.get("voice_rec")
+        if audio is not None and getattr(audio, "file_id", None) != ss.get("rec_done"):
+            ss.rec_done = audio.file_id
             key, model_name, _ = gemini_key()
+            mime = {"mp3": "audio/mp3", "m4a": "audio/mp4", "ogg": "audio/ogg", "opus": "audio/ogg"}.get(
+                audio.name.rsplit(".", 1)[-1].lower(), "audio/wav")
             with st.spinner(t("mic_writing", lang)):
-                words = kisan_answer.transcribe(key, model_name, rec.getvalue(), lang)
+                words = kisan_answer.transcribe(key, model_name, audio.getvalue(), lang, mime)
             ss.rec_failed = not words
             if words:
-                ss.box_fill = {"n": rec.file_id, "text": words}
+                ss.box_fill = {"n": audio.file_id, "text": words}
         # the question box (with 🎤 inside): nothing is sent until the farmer presses Ask
         mic_val = mic(lang=lang, speech=LANGS[lang]["speech"], label=t("mic_btn", lang), listening=t("mic_listen", lang),
                       unsupported=t("mic_unsupported", lang), denied=t("mic_denied", lang), again=t("mic_again", lang),
                       missing=t("mic_missing", lang), placeholder=t("chat_ph", lang), ask=t("ask_btn", lang),
-                      fill=ss.get("box_fill"), key="mic", default=None)
-        if isinstance(mic_val, dict) and mic_val.get("n") and mic_val["n"] != ss.get("mic_done"):
-            ss.mic_done = mic_val["n"]
-            asked = mic_val.get("text")
+                      shops=t("buy_btn", lang), locWait=t("loc_wait", lang), locDenied=t("loc_denied", lang),
+                      locFailed=t("loc_failed", lang), fill=ss.get("box_fill"), key="mic", default=None)
+        val = mic_val if isinstance(mic_val, dict) else {}
+        if val:
+            ss.no_mic = bool(val.get("nomic"))
+        if val.get("text") and val.get("n") != ss.get("mic_done"):
+            ss.mic_done = val["n"]
+            asked = val["text"]
             ss.box_fill = None
-        with st.expander("⏺ " + t("mic_backup", lang)):
-            st.audio_input(t("mic_backup", lang), key="voice_rec", label_visibility="collapsed")
-            if ss.get("rec_failed"):
-                st.markdown(f'<p class="kg-note kg-err">{t("mic_again", lang)}</p>', unsafe_allow_html=True)
+        if asked:
+            ss.buy = None      # a new question: its answer goes right under the box
+        if ss.get("no_mic"):   # no microphone: a voice note file instead of the recorder
+            st.markdown(f'<p class="kg-label" style="margin-top:8px">📎 {t("upload_note", lang)}</p>', unsafe_allow_html=True)
+            st.file_uploader(t("upload_note", lang), type=["mp3", "m4a", "wav", "ogg", "opus"], key="voice_note",
+                             max_upload_size=10, label_visibility="collapsed")
+        else:
+            with st.expander("⏺ " + t("mic_backup", lang)):
+                st.audio_input(t("mic_backup", lang), key="voice_rec", label_visibility="collapsed")
+        if ss.get("rec_failed"):
+            st.markdown(f'<p class="kg-note kg-err">{t("note_failed", lang)}</p>', unsafe_allow_html=True)
+        # 📍 where to buy near me (OpenStreetMap)
+        if "lat" in val and val.get("n") != ss.get("geo_done"):
+            ss.geo_done = val["n"]
+            import kisan_shops
+            lat, lon = float(val["lat"]), float(val["lon"])
+            busy = st.empty()
+            busy.markdown(loader(t("buy_searching", lang)), unsafe_allow_html=True)
+            try:
+                ss.buy = kisan_shops.where_to_buy(lat, lon)
+            except Exception:
+                ss.buy = {"error": True, "maps": kisan_shops.maps_search_link(lat, lon),
+                          "kvk_maps": kisan_shops.kvk_search_link(lat, lon), "shops": [], "kvk": []}
+            busy.empty()
+        if ss.get("buy"):
+            b = ss.buy
+            esc = _html.escape
+            link = lambda url, text: f'<a href="{esc(url)}" target="_blank" rel="noopener">{esc(text)}</a>'
+            rows = ""
+            if b.get("error"):
+                rows += f'<p class="kg-note kg-err">{t("buy_err", lang)}</p>'
+            elif b["shops"]:
+                rows += f'<p class="kg-label">{t("buy_title", lang)}</p><ol class="kg-shops">'
+                for sp in b["shops"]:
+                    extra = " · ".join(x for x in (esc(sp["addr"]), esc(sp["phone"])) if x)
+                    rows += (f'<li><b>{esc(sp["name"])}</b> — {sp["km"]} km'
+                             + (f'<br><span class="kg-note">{extra}</span>' if extra else "")
+                             + f'<br>{link(sp["maps"], t("map_link", lang))}</li>')
+                rows += "</ol>"
+            else:
+                rows += f'<p class="kg-note">{t("buy_none", lang)}</p>'
+                if b["kvk"]:
+                    rows += f'<p class="kg-label">{t("kvk_title", lang)}</p><ol class="kg-shops">'
+                    for kv in b["kvk"]:
+                        rows += f'<li><b>{esc(kv["name"])}</b> — {kv["km"]} km<br>{link(kv["maps"], t("map_link", lang))}</li>'
+                    rows += "</ol>"
+                else:
+                    rows += f'<p>{link(b["kvk_maps"], "🏛️ " + t("kvk_search", lang))}</p>'
+            rows += (f'<p>{link(b["maps"], "🗺️ " + t("buy_more", lang))}</p>'
+                     f'<p class="kg-note">☎️ {t("buy_kcc", lang, kcc="1800-180-1551")}</p>'
+                     f'<p class="kg-note" style="font-size:12px">{t("buy_note", lang)}</p>')
+            st.markdown(f'<div class="kg-buy">{rows}</div>', unsafe_allow_html=True)
         if not kb["ready"]:
             if kb["error"]:
                 st.markdown(f'<p class="kg-note kg-err">{t("kb_error", lang)}</p>', unsafe_allow_html=True)
@@ -556,49 +608,6 @@ if ss.page == "ask":
             show(i, ss.chat[i])
             show(i + 1, ss.chat[i + 1])
 
-    # 📍 where to buy near me (OpenStreetMap)
-    geo_val = geo(lang=lang, label=t("buy_btn", lang), wait=t("loc_wait", lang), denied=t("loc_denied", lang),
-                  failed=t("loc_failed", lang), nogeo=t("loc_failed", lang), key="geo", default=None)
-    if isinstance(geo_val, dict) and geo_val.get("n") and geo_val["n"] != ss.get("geo_done") and "lat" in geo_val:
-        ss.geo_done = geo_val["n"]
-        import kisan_shops
-        lat, lon = float(geo_val["lat"]), float(geo_val["lon"])
-        busy = st.empty()
-        busy.markdown(loader(t("buy_searching", lang)), unsafe_allow_html=True)
-        try:
-            ss.buy = kisan_shops.where_to_buy(lat, lon)
-        except Exception:
-            ss.buy = {"error": True, "maps": kisan_shops.maps_search_link(lat, lon),
-                      "kvk_maps": kisan_shops.kvk_search_link(lat, lon), "shops": [], "kvk": []}
-        busy.empty()
-    if ss.get("buy"):
-        b = ss.buy
-        esc = _html.escape
-        link = lambda url, text: f'<a href="{esc(url)}" target="_blank" rel="noopener">{esc(text)}</a>'
-        rows = ""
-        if b.get("error"):
-            rows += f'<p class="kg-note kg-err">{t("buy_err", lang)}</p>'
-        elif b["shops"]:
-            rows += f'<p class="kg-label">{t("buy_title", lang)}</p><ol class="kg-shops">'
-            for sp in b["shops"]:
-                extra = " · ".join(x for x in (esc(sp["addr"]), esc(sp["phone"])) if x)
-                rows += (f'<li><b>{esc(sp["name"])}</b> — {sp["km"]} km'
-                         + (f'<br><span class="kg-note">{extra}</span>' if extra else "")
-                         + f'<br>{link(sp["maps"], t("map_link", lang))}</li>')
-            rows += "</ol>"
-        else:
-            rows += f'<p class="kg-note">{t("buy_none", lang)}</p>'
-            if b["kvk"]:
-                rows += f'<p class="kg-label">{t("kvk_title", lang)}</p><ol class="kg-shops">'
-                for kv in b["kvk"]:
-                    rows += f'<li><b>{esc(kv["name"])}</b> — {kv["km"]} km<br>{link(kv["maps"], t("map_link", lang))}</li>'
-                rows += "</ol>"
-            else:
-                rows += f'<p>{link(b["kvk_maps"], "🏛️ " + t("kvk_search", lang))}</p>'
-        rows += (f'<p>{link(b["maps"], "🗺️ " + t("buy_more", lang))}</p>'
-                 f'<p class="kg-note">☎️ {t("buy_kcc", lang, kcc="1800-180-1551")}</p>'
-                 f'<p class="kg-note" style="font-size:12px">{t("buy_note", lang)}</p>')
-        st.markdown(f'<div class="kg-buy">{rows}</div>', unsafe_allow_html=True)
     if ss.chat:
         st.button("↺ " + t("chat_new", lang), key="new_chat", on_click=lambda: ss.update(chat=[]))
 
