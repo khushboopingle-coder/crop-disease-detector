@@ -668,6 +668,7 @@ if ss.page == "ask":
         k = kisan_kb.STATE
         lines = [f"search backend : {k['backend']}  ({k['status']})",
                  f"memory limit   : {k['memory_mb']} MB",
+                 f"last search    : {k['last_search'] or '- (ask a question first)'}",
                  f"gemini index   : {k['embed_model'] or '-'}  {k['progress']}",
                  f"search error   : {k['error'] or '-'}",
                  f"GROQ_API_KEY   : " + ("found" if groq_settings()[0] else "NOT FOUND"),

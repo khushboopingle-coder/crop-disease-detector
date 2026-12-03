@@ -18,8 +18,9 @@ if "--gemini" in sys.argv:
         import tomllib
         with open(".streamlit/secrets.toml", "rb") as f:
             key = tomllib.load(f).get("GEMINI_API_KEY")
-    m = kisan_kb.build_gemini_index(key)
-    print(f"Indexed {len(kisan_kb.documents())} documents with {m} in {time.time() - t:.0f} s -> {kisan_kb.GEMINI_INDEX}")
+    if not kisan_kb.build_gemini_index(key, log=lambda m: print(m, flush=True)):
+        sys.exit("Not finished (free quota). Run the same command again later; it continues where it stopped.")
+    print(f"Indexed {len(kisan_kb.documents())} documents in {time.time() - t:.0f} s -> {kisan_kb.GEMINI_INDEX}")
 else:
     n = kisan_kb.build_index(show=True)
     print(f"Indexed {n} documents in {time.time() - t:.0f} s -> {kisan_kb.INDEX}")

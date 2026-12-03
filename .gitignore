@@ -1,3 +1,4 @@
 .tts_cache/
 __pycache__/
 .streamlit/secrets.toml
+knowledge/*.part.npz

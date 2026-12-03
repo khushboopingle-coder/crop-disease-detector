@@ -15,11 +15,12 @@ import hashlib
 import json
 import math
 import re
-import time
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+
+import kisan_embed
 
 HERE = Path(__file__).parent
 KB = HERE / "knowledge"
@@ -154,10 +155,9 @@ def _fingerprint(docs, model_name=MODEL_NAME):
 #   "gemini"  : Gemini embeddings through the API (tiny memory; needs GEMINI_API_KEY)
 #   "keyword" : simple keyword search (BM25) + farming glossary; always works, used meanwhile
 # =====================================================================
-GEMINI_EMBED_MODELS = ("text-embedding-004", "gemini-embedding-001")
 GEMINI_INDEX = KB / "index_gemini.npz"
 STATE = {"backend": "keyword", "status": "starting", "error": None, "progress": "", "memory_mb": None,
-         "embed_model": None}
+         "embed_model": None, "last_search": None}
 _KEY = {"key": None}
 
 
@@ -209,59 +209,18 @@ def _load_local():
     embed(["warm up"])
 
 
-# ---------- Gemini embeddings ----------
-def _gemini_embed(texts, task, key, model_name):
-    from google import genai
-    from google.genai import types
-    client = genai.Client(api_key=key)
-    out = []
-    for i in range(0, len(texts), 100):                       # up to 100 texts per request
-        batch = [t[:2000] for t in texts[i:i + 100]]
-        for attempt in range(6):
-            try:
-                r = client.models.embed_content(model=model_name, contents=batch,
-                                                config=types.EmbedContentConfig(task_type=task))
-                out += [e.values for e in r.embeddings]
-                break
-            except Exception as e:
-                msg = str(e)
-                if ("429" in msg or "RESOURCE_EXHAUSTED" in msg) and attempt < 5:
-                    time.sleep(15 * (attempt + 1))              # free tier: wait and try again
-                    continue
-                raise
-        if len(texts) > 100:
-            STATE["progress"] = f"{min(i + 100, len(texts))}/{len(texts)}"
-    v = np.array(out, dtype=np.float32)
-    return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
-
-
-def build_gemini_index(key):
-    """Embeds every document with Gemini once and saves knowledge/index_gemini.npz (a few minutes)."""
+# ---------- Gemini embeddings (see kisan_embed.py) ----------
+def build_gemini_index(key, log=print):
+    """Embeds every document with Gemini once and saves knowledge/index_gemini.npz. False = not finished."""
     docs = documents()
-    last = None
-    for m in GEMINI_EMBED_MODELS:
-        try:
-            _gemini_embed(["test"], "RETRIEVAL_QUERY", key, m)
-        except Exception as e:
-            last = e
-            continue
-        vecs = _gemini_embed([d["text"] for d in docs], "RETRIEVAL_DOCUMENT", key, m)
-        np.savez_compressed(GEMINI_INDEX, vecs=vecs.astype(np.float16), ids=np.array([d["id"] for d in docs]),
-                            fp=np.array(_fingerprint(docs, m)), model=np.array(m))
-        return m
-    raise RuntimeError(f"Gemini embeddings not available: {last}")
+    return kisan_embed.build(docs, _fingerprint(docs, kisan_embed.MODEL), GEMINI_INDEX, key, log=log)
 
 
-def _load_gemini(key):
-    docs = documents()
-    ok = False
-    if GEMINI_INDEX.exists():
-        z = np.load(GEMINI_INDEX)
-        ok = str(z["fp"]) == _fingerprint(docs, str(z["model"]))
-    if not ok:
-        STATE["status"] = "building Gemini index (keyword search meanwhile)"
-        build_gemini_index(key)
+def _load_gemini():
+    """Loads the saved vectors. The app never builds them itself."""
     z = np.load(GEMINI_INDEX)
+    if str(z["fp"]) != _fingerprint(documents(), str(z["model"])):
+        raise RuntimeError("knowledge/index_gemini.npz is out of date: run python build_index.py --gemini")
     _VEC["gemini"] = z["vecs"].astype(np.float32)
     STATE["embed_model"] = str(z["model"])
 
@@ -326,9 +285,9 @@ def warm_up(key=None, prefer=None):
             _load_local()
             STATE["backend"], STATE["status"] = "local", "ready"
             return
-        # "auto" uses Gemini embeddings only if their index is already built (never builds it by itself)
-        if key and (prefer == "gemini" or (prefer == "auto" and GEMINI_INDEX.exists())):
-            _load_gemini(key)
+        # "auto" uses Gemini embeddings when their saved index is there
+        if key and prefer in ("auto", "gemini") and GEMINI_INDEX.exists():
+            _load_gemini()
             STATE["backend"], STATE["status"] = "gemini", "ready"
             return
         STATE["status"] = "ready (keyword search)"
@@ -337,7 +296,7 @@ def warm_up(key=None, prefer=None):
         STATE["backend"], STATE["status"] = "keyword", "ready (keyword search after an error)"
 
 
-MIN_SCORE = {"local": 0.38, "gemini": 0.55, "keyword": 0.18}
+MIN_SCORE = {"local": 0.38, "gemini": 0.70, "keyword": 0.18}
 
 
 def search(question, k=6, crop_hint=None, extra_queries=()):
@@ -353,11 +312,13 @@ def search(question, k=6, crop_hint=None, extra_queries=()):
             qs = embed([question, *extra_queries])
             scores = (_VEC["local"] @ qs.T).max(axis=1)
         elif backend == "gemini":
-            qs = _gemini_embed([question, *extra_queries], "RETRIEVAL_QUERY", _KEY["key"], STATE["embed_model"])
+            qs = kisan_embed.embed([question, *extra_queries], "query", _KEY["key"], timeout=5)
             scores = (_VEC["gemini"] @ qs.T).max(axis=1)
         else:
             scores = _keyword_scores([question, *extra_queries])
+        STATE["last_search"] = backend
     except Exception as e:                   # e.g. Gemini quota: keyword search for this question
+        STATE["last_search"] = f"keyword (because {backend} failed: {str(e)[:80]})"
         STATE["error"] = f"{type(e).__name__}: {str(e)[:300]}"
         backend = "keyword"
         scores = _keyword_scores([question, *extra_queries])
