@@ -20,4 +20,4 @@ demo = gr.Interface(embed, gr.JSON(label='Texts, e.g. ["How to test soil?"]'), g
                     title="Krushi Guard Embed", api_name="embed", flagging_mode="never")
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(ssr_mode=False)      # SSR (the Node proxy) stopped the Space right after starting
