@@ -351,6 +351,57 @@ def make_safe(answer, question, lang):
     return answer, False
 
 
+# ---------------- translate earlier messages (the farmer switched language) ----------------
+TRANSLATE = """You translate messages of a farming chat in India into {lang_name}.
+The input is JSON: {{"text": "...", "options": ["..."]}}. Reply with ONLY JSON of the same shape.
+- Keep the meaning exactly. Do not add, remove, explain or answer anything: even a question is only translated.
+- Use very simple, everyday words a farmer uses. Use digits 0-9.
+- Keep citation marks such as [1] [2], emojis, links, phone numbers and markdown exactly.
+- Translate every option; same number and same order.
+- Never add a pesticide, brand name or dose that is not in the input.
+- Name pests and diseases correctly (Hindi word / Marathi word = English; use the target language's word): माहू / मावा = aphids; सफेद मक्खी / पांढरी माशी =
+  whitefly; सुंडी / अळी = caterpillar; गुलाबी सुंडी / गुलाबी बोंडअळी = pink bollworm; तेला / तुडतुडे = jassids;
+  फुलकिडे = thrips; झुलसा / करपा = blight; चूर्णी फफूंद / भुरी = powdery mildew; रतुआ / तांबेरा = rust; उकठा / मर = wilt."""
+_FIXED = ("kb_banned", "kb_not_found")      # whole messages we already have in every language
+
+
+def _marks(text):
+    return sorted(re.findall(r"\[\d+\]", text))
+
+
+def translate(text, options, source, target, role="bot", key=None, model=None, groq_key=None, groq_model=None):
+    """{"text", "options"} in the target language, or None (then the original is shown)."""
+    options = list(options or [])
+    # our own fixed sentences are not sent to the AI: we use our own wording in the new language
+    for name in _FIXED:
+        if not options and text == t(name, source, kcc=KCC_NO):
+            return {"text": t(name, target, kcc=KCC_NO), "options": []}
+    body, warn = text, ""
+    own_warn = "\n\n⚠️ " + t("kb_spray_warn", source)
+    if role == "bot" and body.endswith(own_warn):
+        body, warn = body[:-len(own_warn)], "\n\n⚠️ " + t("kb_spray_warn", target)
+    if not (groq_key or key):
+        return None
+    ai = {"groq_key": groq_key, "groq_model": groq_model, "key": key, "model": model}
+    try:
+        raw = _write(ai, TRANSLATE.format(lang_name=LANG_NAME[target]),
+                     json.dumps({"text": body, "options": options}, ensure_ascii=False),
+                     temperature=0, max_tokens=3000)
+        d = json.loads(re.search(r"\{.*\}", raw, re.S).group(0), strict=False)
+        new, choices = d["text"].strip(), [str(o).strip() for o in d.get("options") or []]
+    except Exception as e:
+        LAST.update(reason=why(e), detail=f"translate: {str(e)[:300]}")
+        return None
+    # safety: reject a translation that lost a citation or an option, or brought in a banned pesticide
+    if (not new or _marks(new) != _marks(body) or len(choices) != len(options) or not all(choices)
+            or (mentions_banned(" ".join([new, *choices])) and not mentions_banned(" ".join([text, *options])))):
+        LAST.update(reason="other", detail="translate: reply failed the checks, original shown")
+        return None
+    if role == "bot":
+        new = DOSE.sub(t("kb_label_dose", target), new)
+    return {"text": new + warn, "options": choices}
+
+
 # ---------------- main entry ----------------
 def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, history=(),
            groq_key=None, groq_model=None, tavily_key=None):

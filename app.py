@@ -3,6 +3,8 @@ import streamlit.components.v1 as components
 import json
 import base64
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import i18n
@@ -552,15 +554,52 @@ if ss.page == "ask":
     question = (asked or "").strip()
     chat_area = st.container()
 
+    def shown(msg):
+        """(text, options, language) to show: the original, or its translation after a language switch."""
+        if msg.get("ui", lang) != lang:
+            msg["switched"] = True       # from now on this message follows the chosen language
+        done = msg.get("tr", {}).get(lang) if msg.get("switched") else None
+        if done:
+            return done["text"], done["options"], lang
+        return msg["text"], msg.get("options"), msg.get("lang", lang)
+
+    def translate_chat():
+        """Translate the earlier messages into the chosen language: once each, then kept in the message."""
+        todo = []
+        for msg in ss.chat:
+            shown(msg)
+            if (msg.get("switched") and msg.get("lang", lang) != lang and lang not in msg.get("tr", {})
+                    and time.time() - msg.get("tr_failed", {}).get(lang, 0) > 60):   # AI was off: wait a minute
+                todo.append(msg)
+        if not todo:
+            return
+        key, model_name, _ = gemini_key()
+        groq_key, groq_model = groq_settings()
+        target = lang
+
+        def one(msg):
+            return kisan_answer.translate(msg["text"], msg.get("options"), msg.get("lang", "en"), target, msg["role"],
+                                          key=key, model=model_name, groq_key=groq_key, groq_model=groq_model)
+        wait = st.empty()
+        wait.markdown(loader(t("chat_thinking", lang)), unsafe_allow_html=True)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for msg, result in zip(todo, pool.map(one, todo)):
+                if result:
+                    msg.setdefault("tr", {})[target] = result
+                else:
+                    msg.setdefault("tr_failed", {})[target] = time.time()
+        wait.empty()
+
     def show(i, msg):
+        text, options, said_in = shown(msg)
         if msg["role"] == "user":
             with st.container(key=f"me_{i}"):
                 st.markdown(f'<p class="kg-who">{t("chat_you", lang)}</p>', unsafe_allow_html=True)
-                st.markdown(_html.escape(msg["text"]))
+                st.markdown(_html.escape(text))
             return
         with st.container(key=f"bot_{i}"):
             st.markdown(f'<p class="kg-who">🌾 {t("kisan_title", lang)}</p>', unsafe_allow_html=True)
-            st.markdown(msg["text"])                                  # plain markdown, no HTML from the AI
+            st.markdown(text)                                         # plain markdown, no HTML from the AI
             if msg.get("sources"):
                 icon = {"disease": "🌿", "guide": "📘", "crop": "📘", "kcc": "📞"}
                 items = "".join(f'<li>[{s["n"]}] {icon.get(s["kind"], "•")} {_html.escape(s["title"])}</li>' for s in msg["sources"])
@@ -569,13 +608,13 @@ if ss.page == "ask":
             if msg.get("web"):
                 links = "".join(f'<li><a href="{_html.escape(w["url"])}" target="_blank" rel="noopener noreferrer">'
                                 f'{_html.escape(w["title"])}</a> — {_html.escape(w["site"])}</li>' for w in msg["web"])
-                st.markdown(f'<div class="kg-web"><b>🌐 {t("web_label", msg.get("lang", lang))}</b><ul>{links}</ul></div>',
+                st.markdown(f'<div class="kg-web"><b>🌐 {t("web_label", said_in)}</b><ul>{links}</ul></div>',
                             unsafe_allow_html=True)
-            spoken = _re.sub(r"\[\d+\]|\*\*|⚠️|#", "", msg["text"])
-            speak_button(spoken, key=f"speak_chat_{i}", speak_lang=msg.get("lang", lang))
-            if msg.get("options") and i == len(ss.chat) - 1:     # only under the newest answer
+            spoken = _re.sub(r"\[\d+\]|\*\*|⚠️|#", "", text)
+            speak_button(spoken, key=f"speak_chat_{i}_{said_in}", speak_lang=said_in)
+            if options and i == len(ss.chat) - 1:     # only under the newest answer
                 with st.container(key=f"opts_{i}", horizontal=True):
-                    for n, choice in enumerate(msg["options"]):
+                    for n, choice in enumerate(options):
                         st.button(choice, key=f"opt_{i}_{n}", on_click=lambda c=choice: ss.update(tapped=c))
 
     with chat_area:
@@ -605,10 +644,13 @@ if ss.page == "ask":
             live.empty()
             ss.last_debug = {"question": question, "disease_used": use_dis, "mode": res["mode"],
                              "ai_reason": res.get("ai_reason"), "matches": res.get("matches", [])}
-            ss.chat += [{"role": "user", "text": question[:500]},
-                        {"role": "bot", "text": res["text"], "sources": res["sources"], "lang": res["lang"], "web": res.get("web"),
+            # "lang": language of the words; "ui": language chosen when it was said
+            ss.chat += [{"role": "user", "text": question[:500], "ui": lang,
+                         "lang": kisan_answer.detect_lang(question, lang)},
+                        {"role": "bot", "ui": lang, "text": res["text"], "sources": res["sources"], "lang": res["lang"], "web": res.get("web"),
                          "options": res.get("options")}]
         with history_box:
+            translate_chat()
             for i, msg in enumerate(ss.chat):      # oldest at the top, newest at the bottom
                 show(i, msg)
     # 📍 where to buy near me (OpenStreetMap)
