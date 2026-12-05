@@ -213,7 +213,8 @@ Rules:
      plant, spots or whole leaf, insects) and must NOT mention the Call Centre.
    - If the question is clear but the CONTEXT does not answer it (for example it only has a shop or phone contact), reply with exactly: NEED_WEB
    - Suggest the Kisan Call Centre (1800-180-1551, free) only when you really cannot help.
-2. Write in {lang_name}, the same language as the question. Use very simple, everyday words a farmer
+2. Write ONLY in {lang_name} (the language the farmer chose), even if the question, the earlier conversation or
+   the CONTEXT is in another language. Use very simple, everyday words a farmer
    uses; short sentences; at most 6 short points or 120 words. Use digits 0-9.
 3. Pesticides, fungicides, insecticides, herbicides or any medicine/spray: name only the product TYPE or
    active-ingredient group (for example "copper-based fungicide", "mancozeb-type fungicide", "neem oil").
@@ -223,7 +224,9 @@ Rules:
 4. NEVER recommend any pesticide banned or restricted in India, even if the CONTEXT mentions it:
    {banned}.
 5. After each fact, cite the context number in square brackets, like [2].
-6. Whenever you ask a follow-up question, add one LAST line exactly in this form (keep the word OPTIONS in
+6. Do not repeat advice already given in the earlier conversation. Answer only the new question, directly,
+   with the new details. If the CONTEXT has nothing new, say so in one line.
+7. Whenever you ask a follow-up question, add one LAST line exactly in this form (keep the word OPTIONS in
    English, write the choices in {lang_name}, 2 to 4 short choices of 1-5 words):
    OPTIONS: first choice | second choice | third choice
 """
@@ -258,7 +261,8 @@ def transcribe(key, model_pref, audio, lang, mime="audio/wav"):
 # ---------------- conversation memory ----------------
 REWRITE = """You read a farmer's chat. Reply with ONLY this JSON:
 {"query": "<the farmer's latest need as one complete English search question, filling in the crop and problem
-from earlier messages>", "crop": "<crop in English, or empty>", "vague": <true if the crop or the symptom is
+from earlier messages>", "latest": "<only the latest message in English, nothing added from earlier messages>",
+"crop": "<crop in English, or empty>", "vague": <true if the crop or the symptom is
 still too unclear to give one specific answer, else false>}
 Farm words: करपा / झुलसा = blight, भुरी = powdery mildew, तांबेरा / रतुआ = rust, मावा = aphids."""
 
@@ -268,9 +272,9 @@ def _understand(ai, question, past):
         raw = _write(ai, REWRITE, f"Earlier conversation:\n{past or '-'}\n\nFarmer's latest message: {question}",
                      temperature=0, max_tokens=1024)
         d = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
-        return str(d.get("query") or "")[:300], str(d.get("crop") or "").lower(), bool(d.get("vague"))
+        return str(d.get("query") or "")[:300], str(d.get("latest") or "")[:300], str(d.get("crop") or "").lower(), bool(d.get("vague"))
     except (AIError, AttributeError, ValueError):
-        return "", "", False
+        return "", "", "", False
 
 
 def _crop_diseases(crop):
@@ -383,23 +387,29 @@ def translate(text, options, source, target, role="bot", key=None, model=None, g
     if not (groq_key or key):
         return None
     ai = {"groq_key": groq_key, "groq_model": groq_model, "key": key, "model": model}
-    try:
-        raw = _write(ai, TRANSLATE.format(lang_name=LANG_NAME[target]),
-                     json.dumps({"text": body, "options": options}, ensure_ascii=False),
-                     temperature=0, max_tokens=3000)
-        d = json.loads(re.search(r"\{.*\}", raw, re.S).group(0), strict=False)
-        new, choices = d["text"].strip(), [str(o).strip() for o in d.get("options") or []]
-    except Exception as e:
-        LAST.update(reason=why(e), detail=f"translate: {str(e)[:300]}")
-        return None
-    # safety: reject a translation that lost a citation or an option, or brought in a banned pesticide
-    if (not new or _marks(new) != _marks(body) or len(choices) != len(options) or not all(choices)
-            or (mentions_banned(" ".join([new, *choices])) and not mentions_banned(" ".join([text, *options])))):
-        LAST.update(reason="other", detail="translate: reply failed the checks, original shown")
-        return None
-    if role == "bot":
-        new = DOSE.sub(t("kb_label_dose", target), new)
-    return {"text": new + warn, "options": choices}
+    system = TRANSLATE.format(lang_name=LANG_NAME[target])
+    asked = json.dumps({"text": body, "options": options}, ensure_ascii=False)
+    for attempt in (1, 2):
+        try:
+            raw = _write(ai, system, asked, temperature=0 if attempt == 1 else 0.3, max_tokens=3000)
+        except Exception as e:        # AI not available
+            LAST.update(reason=why(e), detail=f"translate: {str(e)[:300]}")
+            return None
+        try:
+            d = json.loads(re.search(r"\{.*\}", raw, re.S).group(0), strict=False)
+            new, choices = d["text"].strip(), [str(o).strip() for o in d.get("options") or []]
+            # safety: reject a translation that lost a citation or an option, or brought in a banned pesticide
+            if (new and _marks(new) == _marks(body) and len(choices) == len(options) and all(choices)
+                    and (mentions_banned(" ".join([text, *options])) or not mentions_banned(" ".join([new, *choices])))):
+                if role == "bot":
+                    new = DOSE.sub(t("kb_label_dose", target), new)
+                return {"text": new + warn, "options": choices}
+        except (AttributeError, KeyError, TypeError, ValueError):
+            pass
+        LAST.update(reason="other", detail=f"translate: reply {attempt} failed the checks")
+        if ai["key"]:                 # second try with the backup AI, if there is one
+            ai = dict(ai, groq_key=None)
+    return None
 
 
 # ---------------- main entry ----------------
@@ -409,7 +419,7 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
     ai_reason (why AI writing was off, or None) and matches (top search results, for ?debug=1).
     disease_cls: ONLY when the farmer asked about the leaf they just checked ("Ask about this disease")."""
     question = " ".join(str(question).split())[:500]
-    lang = detect_lang(question, ui_lang)
+    lang = ui_lang if ui_lang in LANG_NAME else "en"      # always answer in the language chosen at the top
     if mentions_banned(question):          # asking about a banned pesticide: say so straight away
         return {"text": t("kb_banned", lang, kcc=KCC_NO), "lang": lang, "sources": [], "mode": "none"}
     extra = []
@@ -417,13 +427,14 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
     has_ai = bool(groq_key or key)
     reason = None if has_ai else "key_missing"
     # the last few messages give the meaning of "it", "what should I use", "it's cotton" ...
-    past = "\n".join(f"{'Farmer' if r == 'user' else 'Kisan Mitra'}: {m[:400]}" for r, m in list(history)[-4:])
-    query, crop, vague = _understand(ai, question, past) if has_ai else ("", "", False)
-    if query:
-        extra.append(query)
+    past = "\n".join(f"{'Farmer' if r == 'user' else 'Kisan Mitra'}: {m[:400 if r == 'user' else 1500]}" for r, m in list(history)[-4:])
+    query, latest, crop, vague = _understand(ai, question, past) if has_ai else ("", "", "", False)
+    if latest:
+        extra.append(latest)             # the new question itself, in English
     if disease_cls:      # "Ask about this disease": search with the disease name too
         extra.append(kisan_kb.documents_by_id().get(f"disease:{disease_cls}", {}).get("title", ""))
-    docs = kisan_kb.search(question, k=6, crop_hint=disease_cls, extra_queries=[q for q in extra if q])
+    docs = kisan_kb.search(question, k=6, crop_hint=disease_cls, extra_queries=[q for q in extra if q],
+                           context_queries=[query] if query else [])
     matches = [{"title": d["title"], "score": round(d["score"], 3), "kind": d["kind"], "backend": d["backend"]}
                for d in docs[:5]]
     good = [d for d in docs if d["relevant"]]
@@ -455,7 +466,7 @@ def answer(question, ui_lang="en", key=None, model=None, disease_cls=None, histo
                   + (f"KNOWN DISEASES of this crop: {known}\n\n" if known else "")
                   + (f"The farmer means: {query}\n" if query else "")
                   + (f"Earlier conversation:\n{past}\n\n" if past else "")
-                  + f"Farmer's question ({LANG_NAME[lang]}): {question}")
+                  + f"Farmer's question: {question}\nWrite your whole answer and the OPTIONS in {LANG_NAME[lang]}.")
         try:
             system = SYSTEM.format(lang_name=LANG_NAME[lang], banned=BANNED_NAMES)
             text = _write(ai, system, prompt)

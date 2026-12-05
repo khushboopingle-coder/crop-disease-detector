@@ -294,42 +294,51 @@ def warm_up(space=None, prefer=None, token=None):
 MIN_SCORE = {"local": 0.45, "space": 0.45, "keyword": 0.18}
 
 
-def search(question, k=6, crop_hint=None, extra_queries=()):
+def search(question, k=6, crop_hint=None, extra_queries=(), context_queries=()):
     """Top-k documents for the question, best first, each with a 0-1 'score' and 'relevant'.
     crop_hint: a disease class to prefer (ONLY when the farmer asked about the checked leaf).
-    extra_queries: e.g. an English translation of a Hindi/Marathi question (better matches)."""
+    extra_queries: e.g. an English translation of a Hindi/Marathi question (better matches).
+    context_queries: the question with crop / problem filled in from earlier messages. It counts for less in
+    the ranking, so the new question's own words decide which documents come first."""
     docs = documents()
     g = gloss(question)
     extra_queries = [q for q in (*extra_queries, g) if q]
+    context = [q for q in context_queries if q]
+    every = [question, *extra_queries, *context]
+    n = len(every) - len(context)            # the first n are the new question's own words
     backend = STATE["backend"]
     try:
-        if backend == "local":
-            qs = embed([question, *extra_queries])
-            scores = (_VEC["local"] @ qs.T).max(axis=1)
-        elif backend == "space":
-            qs = kisan_embed.embed([question, *extra_queries], _SPACE["name"], _SPACE["token"], timeout=8)
-            scores = (_VEC["space"] @ qs.T).max(axis=1)
+        if backend in ("local", "space"):
+            qs = embed(every) if backend == "local" else kisan_embed.embed(every, _SPACE["name"], _SPACE["token"], timeout=8)
+            sims = _VEC[backend] @ qs.T
+            own_s, past_s = sims[:, :n].max(axis=1), sims[:, n:].max(axis=1) if context else None
         else:
-            scores = _keyword_scores([question, *extra_queries])
+            own_s, past_s = _keyword_scores(every[:n]), _keyword_scores(context) if context else None
         STATE["last_search"] = backend
     except Exception as e:                   # e.g. Space asleep: keyword search for this question
         STATE["last_search"] = f"keyword (because {backend} failed: {str(e)[:80]})"
         STATE["error"] = f"{type(e).__name__}: {str(e)[:300]}"
         backend = "keyword"
-        scores = _keyword_scores([question, *extra_queries])
-    scores = scores.astype(np.float32)
-    crop = crop_of(" ".join([question, *extra_queries]))
+        own_s, past_s = _keyword_scores(every[:n]), _keyword_scores(context) if context else None
+    scores = own_s.astype(np.float32)        # decides the order
+    best = scores                            # decides what is relevant at all
+    if past_s is not None:
+        best = np.maximum(scores, past_s.astype(np.float32))
+        scores = 0.65 * scores + 0.35 * past_s.astype(np.float32)
+    boost = np.zeros(len(docs), dtype=np.float32)
+    crop = crop_of(" ".join(every))
     if crop:                                 # the question names a crop: prefer documents about it,
-        scores = scores + np.array([0.12 if d.get("crop") == crop else (-0.08 if d.get("crop") else 0.0)
+        boost += np.array([0.12 if d.get("crop") == crop else (-0.08 if d.get("crop") else 0.0)
                                     for d in docs], dtype=np.float32)   # and push other crops down
     if crop_hint:
-        scores = scores + np.array([0.25 if d.get("cls") == crop_hint else 0.0 for d in docs], dtype=np.float32)
+        boost += np.array([0.25 if d.get("cls") == crop_hint else 0.0 for d in docs], dtype=np.float32)
+    scores, best = scores + boost, best + boost
     order = np.argsort(-scores)
     kcc = [i for i in order[: k * 20] if docs[i]["kind"] == "kcc"][: k - 2]
     own = [i for i in order if docs[i]["kind"] != "kcc"][: k - len(kcc)]   # always keep our own guides in
-    out = sorted((dict(docs[i], score=float(scores[i])) for i in kcc + own), key=lambda d: -d["score"])
+    out = sorted((dict(docs[i], score=float(scores[i]), best=float(best[i])) for i in kcc + own), key=lambda d: -d["score"])
     for d in out:
-        d["relevant"] = d["score"] >= MIN_SCORE[backend]
+        d["relevant"] = d["best"] >= MIN_SCORE[backend]
         d["backend"] = backend
     return out
 

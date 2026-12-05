@@ -556,19 +556,19 @@ if ss.page == "ask":
 
     def shown(msg):
         """(text, options, language) to show: the original, or its translation after a language switch."""
-        if msg.get("ui", lang) != lang:
-            msg["switched"] = True       # from now on this message follows the chosen language
-        done = msg.get("tr", {}).get(lang) if msg.get("switched") else None
+        if not msg.get("lang"):
+            msg["lang"] = kisan_answer.detect_lang(msg["text"], lang)
+        done = msg.get("tr", {}).get(lang) if msg["lang"] != lang else None
         if done:
             return done["text"], done["options"], lang
-        return msg["text"], msg.get("options"), msg.get("lang", lang)
+        return msg["text"], msg.get("options"), msg["lang"]
 
     def translate_chat():
-        """Translate the earlier messages into the chosen language: once each, then kept in the message."""
+        """Show the whole chat in the chosen language: translate once each, then kept in the message."""
         todo = []
         for msg in ss.chat:
-            shown(msg)
-            if (msg.get("switched") and msg.get("lang", lang) != lang and lang not in msg.get("tr", {})
+            shown(msg)                   # also fills in a missing "lang"
+            if (msg["lang"] != lang and lang not in msg.get("tr", {})
                     and time.time() - msg.get("tr_failed", {}).get(lang, 0) > 60):   # AI was off: wait a minute
                 todo.append(msg)
         if not todo:
@@ -578,7 +578,7 @@ if ss.page == "ask":
         target = lang
 
         def one(msg):
-            return kisan_answer.translate(msg["text"], msg.get("options"), msg.get("lang", "en"), target, msg["role"],
+            return kisan_answer.translate(msg["text"], msg.get("options"), msg["lang"], target, msg["role"],
                                           key=key, model=model_name, groq_key=groq_key, groq_model=groq_model)
         wait = st.empty()
         wait.markdown(loader(t("chat_thinking", lang)), unsafe_allow_html=True)
@@ -644,10 +644,10 @@ if ss.page == "ask":
             live.empty()
             ss.last_debug = {"question": question, "disease_used": use_dis, "mode": res["mode"],
                              "ai_reason": res.get("ai_reason"), "matches": res.get("matches", [])}
-            # "lang": language of the words; "ui": language chosen when it was said
-            ss.chat += [{"role": "user", "text": question[:500], "ui": lang,
+            # "lang": language of the words (translated on screen when another language is chosen)
+            ss.chat += [{"role": "user", "text": question[:500],
                          "lang": kisan_answer.detect_lang(question, lang)},
-                        {"role": "bot", "ui": lang, "text": res["text"], "sources": res["sources"], "lang": res["lang"], "web": res.get("web"),
+                        {"role": "bot", "text": res["text"], "sources": res["sources"], "lang": res["lang"], "web": res.get("web"),
                          "options": res.get("options")}]
         with history_box:
             translate_chat()
